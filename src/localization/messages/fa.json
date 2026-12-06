@@ -1127,6 +1127,11 @@
     "fillColumnWidth": "پر کردن عرض موجود",
     "setMinimumColumnWidths": "تنظیم حداقل عرض‌ها",
     "items": "موارد",
+    "propertyDetails": {
+      "owner": "مالک: {name}",
+      "group": "گروه: {name}",
+      "permissions": "مجوزها: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "خواندن کلیپ‌بورد ممکن نبود. دوباره جای‌گذاری کنید."
   },
   "openWith": {

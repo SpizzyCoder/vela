@@ -88,6 +88,12 @@ tokio = { version = "1", features = ["macros", "test-util"] }
 libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+nix = { version = "0.31", features = ["user"] }
+zbus = "5"
+enumflags2 = "0.7"
+jiff = { version = "1", default-features = false, features = ["std", "tz-system"] }
+tempfile = "3"
+xattr = "1.6"
 gtk = "0.18"
 gdkx11 = "0.18"
 x11 = { version = "2.21", features = ["xlib"] }

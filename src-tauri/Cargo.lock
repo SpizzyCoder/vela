@@ -6671,18 +6671,21 @@ dependencies = [
  "dirs 6.0.0",
  "dunce",
  "encoding_rs",
+ "enumflags2",
  "file_icon_provider",
  "futures-util",
  "gdkx11",
  "globset",
  "gtk",
  "image",
+ "jiff",
  "libc",
  "local-ip-address",
  "log",
  "lru 0.18.5",
  "mdns-sd",
  "mime_guess",
+ "nix",
  "notify",
  "once_cell",
  "png",
@@ -6725,6 +6728,8 @@ dependencies = [
  "windows-sys 0.59.0",
  "winreg 0.56.0",
  "x11",
+ "xattr",
+ "zbus",
  "zip",
 ]
 
@@ -7696,6 +7701,16 @@ dependencies = [
  "rusticata-macros",
  "thiserror 2.0.18",
  "time",
+]
+
+[[package]]
+name = "xattr"
+version = "1.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32e45ad4206f6d2479085147f02bc2ef834ac85886624a23575ae137c8aa8156"
+dependencies = [
+ "libc",
+ "rustix",
 ]
 
 [[package]]

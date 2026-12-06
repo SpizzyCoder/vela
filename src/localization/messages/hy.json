@@ -1162,6 +1162,11 @@
     },
     "linkMetadataPerformanceWarning": "Կարող է մեծացնել հիշողության օգտագործումը և նվազեցնել կատարողականությունը։",
     "items": "Իրեր",
+    "propertyDetails": {
+      "owner": "Սեփականատեր՝ {name}",
+      "group": "Խումբ՝ {name}",
+      "permissions": "Թույլտվություններ՝ {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "Չհաջողվեց կարդալ սեղմատախտակը։ Կրկին փորձեք տեղադրել։"
   },
   "openWith": {

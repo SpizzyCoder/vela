@@ -1162,6 +1162,11 @@
     },
     "linkMetadataPerformanceWarning": "עלול להגדיל את צריכת הזיכרון ולפגוע בביצועים.",
     "items": "פריטים",
+    "propertyDetails": {
+      "owner": "בעלים: {name}",
+      "group": "קבוצה: {name}",
+      "permissions": "הרשאות: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "לא ניתן לקרוא את הלוח. יש לנסות להדביק שוב."
   },
   "openWith": {

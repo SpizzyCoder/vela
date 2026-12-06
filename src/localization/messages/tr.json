@@ -1132,6 +1132,11 @@
     "fillColumnWidth": "Fill available width",
     "setMinimumColumnWidths": "Minimum genişlikleri ayarla",
     "items": "Öğeler",
+    "propertyDetails": {
+      "owner": "Sahip: {name}",
+      "group": "Grup: {name}",
+      "permissions": "İzinler: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "Pano okunamadı. Yeniden yapıştırmayı deneyin."
   },
   "openWith": {

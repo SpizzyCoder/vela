@@ -1131,6 +1131,11 @@
     "fillColumnWidth": "Fill available width",
     "setMinimumColumnWidths": "Definir larguras mínimas",
     "items": "Itens",
+    "propertyDetails": {
+      "owner": "Proprietário: {name}",
+      "group": "Grupo: {name}",
+      "permissions": "Permissões: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "Não foi possível ler a área de transferência. Tente colar novamente."
   },
   "openWith": {

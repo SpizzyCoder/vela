@@ -407,6 +407,9 @@ pub fn delete_path_to_trash(path: &Path, path_text: &str) -> Result<(), String> 
         return Err("Recycle Bin is not available for this location".to_string());
     }
 
+    #[cfg(target_os = "linux")]
+    return crate::system_integration::delete_to_trash(path);
+    #[cfg(not(target_os = "linux"))]
     trash::delete(path).map_err(format_trash_error)
 }
 
@@ -606,4 +609,32 @@ mod recycle_bin_tests {
         )
         .is_err());
     }
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn unescape_mount_field(bytes: &[u8]) -> Vec<u8> {
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+
+    while index < bytes.len() {
+        let octal_digits = bytes.get(index + 1..index + 4);
+        let octal_value = octal_digits
+            .filter(|digits| {
+                bytes[index] == b'\\' && digits.iter().all(|digit| (b'0'..=b'7').contains(digit))
+            })
+            .and_then(|digits| u8::from_str_radix(std::str::from_utf8(digits).ok()?, 8).ok());
+
+        match octal_value {
+            Some(value) => {
+                decoded.push(value);
+                index += 4;
+            }
+            None => {
+                decoded.push(bytes[index]);
+                index += 1;
+            }
+        }
+    }
+
+    decoded
 }

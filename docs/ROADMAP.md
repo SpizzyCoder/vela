@@ -58,10 +58,10 @@ app with a screenshot (Linux; Windows where it applies).
 | --- | --- | --- |
 | Copy/move with progress and conflict dialog | todo | |
 | Undo | todo | |
-| Trash: browse, restore, empty | todo | |
+| Trash: browse, restore, empty | wip | |
 | Rename, new file/folder, batch rename | todo | |
-| Open with, set default app | todo | |
-| Properties with permissions and owner | todo | |
+| Open with, set default app | wip | |
+| Properties with permissions and owner | wip | |
 | Archives: zip, tar(.gz/.xz/.zst), 7z | todo | |
 | Thumbnails: images, RAW, video, PDF | todo | |
 
@@ -69,11 +69,11 @@ app with a screenshot (Linux; Windows where it applies).
 
 | Feature | Status | Checked |
 | --- | --- | --- |
-| USB drives: mount, unmount, eject | todo | |
+| USB drives: mount, unmount, eject | wip | |
 | Network: SMB, SFTP, NFS | todo | |
 | Clipboard with other apps (Wayland, X11, Windows) | review | Hyprland with Thunar and isolated X11, copy and cut. Linux clipboard cleanup only updates selections Vela still owns. Clipboard content is not stored when Vela exits. |
 | Drag and drop with other apps (Wayland, X11, Windows) | review | Outgoing transfers currently offer copy only. Native pointer checks are pending. |
-| Default file manager (xdg-mime, FileManager1 DBus; Windows) | todo | |
+| Default file manager (xdg-mime, FileManager1 DBus; Windows) | wip | Linux ShowItems in a split pane |
 | Windows shortcuts | todo | |
 | LAN sharing | todo | |
 
@@ -82,6 +82,7 @@ app with a screenshot (Linux; Windows where it applies).
 | Feature | Status | Checked |
 | --- | --- | --- |
 | AppImage, deb, rpm | todo | |
+| Package the Linux desktop entry and FileManager1 D-Bus activation | todo | See [Linux desktop integration](../packaging/linux/README.md) |
 | Flatpak manifest, Flathub submission | todo | |
 | Nix flake package, nixpkgs PR | todo | |
 | AUR package | todo | |

@@ -1162,6 +1162,11 @@
     "fillColumnWidth": "Fill available width",
     "setMinimumColumnWidths": "کم از کم چوڑائیاں مقرر کریں",
     "items": "اشیاء",
+    "propertyDetails": {
+      "owner": "مالک: {name}",
+      "group": "گروپ: {name}",
+      "permissions": "اجازتیں: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "کلپ بورڈ نہیں پڑھا جا سکا۔ دوبارہ پیسٹ کرنے کی کوشش کریں۔"
   },
   "openWith": {

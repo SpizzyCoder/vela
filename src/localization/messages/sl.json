@@ -1162,6 +1162,11 @@
     "fillColumnWidth": "Fill available width",
     "setMinimumColumnWidths": "Nastavi minimalne širine",
     "items": "Predmeti",
+    "propertyDetails": {
+      "owner": "Lastnik: {name}",
+      "group": "Skupina: {name}",
+      "permissions": "Dovoljenja: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "Odložišča ni bilo mogoče prebrati. Poskusite znova prilepiti."
   },
   "openWith": {

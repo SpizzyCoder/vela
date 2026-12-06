@@ -1162,6 +1162,11 @@
     "fillColumnWidth": "उपलब्ध चौड़ाई भरें",
     "setMinimumColumnWidths": "न्यूनतम चौड़ाई सेट करें",
     "items": "सामान",
+    "propertyDetails": {
+      "owner": "स्वामी: {name}",
+      "group": "समूह: {name}",
+      "permissions": "अनुमतियाँ: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "क्लिपबोर्ड पढ़ा नहीं जा सका। फिर से पेस्ट करें।"
   },
   "openWith": {

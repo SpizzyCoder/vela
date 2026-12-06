@@ -1132,6 +1132,11 @@
     },
     "linkMetadataPerformanceWarning": "Kann die Speichernutzung erhöhen und die Leistung verringern.",
     "items": "Elemente",
+    "propertyDetails": {
+      "owner": "Eigentümer: {name}",
+      "group": "Gruppe: {name}",
+      "permissions": "Berechtigungen: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "Die Zwischenablage konnte nicht gelesen werden. Versuche es erneut."
   },
   "openWith": {

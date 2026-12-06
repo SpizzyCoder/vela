@@ -90,6 +90,7 @@ export function useInit() {
   const { checkAndShowChangelog } = useChangelog();
   const { initAutoCheck } = useAppUpdater();
   useClipboardFocusSync();
+  let fileManagerRequestsUnlisten: UnlistenFn | null = null;
   let appLaunchArgsUnlisten: UnlistenFn | null = null;
   let auxiliaryWindowLifecycleUnlisten: UnlistenFn | null = null;
   const backgroundTasks = new Set<Promise<void>>();
@@ -217,20 +218,43 @@ export function useInit() {
       return false;
     }
 
-    await router.push({ name: 'navigator' });
+    await openLaunchTargets(launchTargets.map(({ directoryPath, focusPath }) => ({
+      directoryPath,
+      selection: focusPath,
+    })));
+    return true;
+  }
 
-    for (const launchTarget of launchTargets) {
-      await workspacesStore.openOrFocusTabGroup(launchTarget.directoryPath);
+  let launchRequest = 0;
 
-      if (launchTarget.focusPath) {
-        workspacesStore.setPendingLaunchReveal(
-          launchTarget.directoryPath,
-          launchTarget.focusPath,
-        );
-      }
+  async function openLaunchTargets(targets: Array<{
+    directoryPath: string;
+    selection: string | string[] | null;
+  }>) {
+    const request = ++launchRequest;
+    workspacesStore.clearPendingLaunchReveals();
+
+    if (targets.length === 0) {
+      return;
     }
 
-    return true;
+    await router.push({ name: 'navigator' });
+
+    for (const { directoryPath } of targets) {
+      if (request !== launchRequest) {
+        return;
+      }
+
+      await workspacesStore.openOrFocusTabGroup(directoryPath);
+    }
+
+    if (request === launchRequest) {
+      for (const { directoryPath, selection } of targets) {
+        if (selection?.length) {
+          workspacesStore.setPendingLaunchReveal(directoryPath, selection);
+        }
+      }
+    }
   }
 
   async function applyStartupPage(
@@ -427,6 +451,22 @@ export function useInit() {
           await revealMainWindow(initialLaunchContext, true);
         }
       }
+
+      if (isMainWindow && platformStore.isLinux) {
+        const { listenForFileManagerRequests, showFileManagerProperties } = await import('@/utils/file-manager-requests');
+        fileManagerRequestsUnlisten = await listenForFileManagerRequests(async (request) => {
+          if (globalSearchStore.isOpen) {
+            globalSearchStore.close();
+          }
+
+          await openLaunchTargets(request.targets);
+
+          if (request.propertiesPaths.length) {
+            void showFileManagerProperties(request.propertiesPaths)
+              .catch(error => console.error('Failed to show file properties:', error));
+          }
+        });
+      }
     }, 'Failed to restore startup tabs:');
 
     if (!isFileDialogWindow) {
@@ -531,6 +571,7 @@ export function useInit() {
       unregisterAppLaunchArgsListener();
     }
 
+    fileManagerRequestsUnlisten?.();
     appWindowStore.disposeMainWindowStateListeners();
 
     if (auxiliaryWindowLifecycleUnlisten) {

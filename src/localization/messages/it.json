@@ -1132,6 +1132,11 @@
     "fillColumnWidth": "Riempi la larghezza disponibile",
     "setMinimumColumnWidths": "Imposta larghezze minime",
     "items": "Elementi",
+    "propertyDetails": {
+      "owner": "Proprietario: {name}",
+      "group": "Gruppo: {name}",
+      "permissions": "Permessi: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "Impossibile leggere gli appunti. Riprova a incollare."
   },
   "openWith": {

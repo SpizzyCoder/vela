@@ -1132,6 +1132,11 @@
     "fillColumnWidth": "利用可能な幅を埋める",
     "setMinimumColumnWidths": "最小幅を設定",
     "items": "アイテム",
+    "propertyDetails": {
+      "owner": "所有者: {name}",
+      "group": "グループ: {name}",
+      "permissions": "アクセス権: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "クリップボードを読み取れませんでした。もう一度貼り付けてください。"
   },
   "openWith": {

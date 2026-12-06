@@ -8,11 +8,13 @@ import {
 import type { DirEntry } from '@/types/dir-entry';
 import { arePathsEquivalent } from '@/utils/file-operation-paths';
 
-type PendingFocusRequest
+export type PendingFocusRequest
   = | {
     type: 'path';
     targetPath: string;
     path: string;
+    additionalPaths?: string[];
+    expiresAt?: number;
   }
   | {
     type: 'diff';
@@ -24,7 +26,7 @@ export function useFileBrowserFocus(options: {
   entries: Ref<DirEntry[]>;
   pendingFocusRequest: Ref<PendingFocusRequest | null>;
   currentPath: Ref<string>;
-  selectEntryByPath: (path: string) => boolean;
+  selectEntryByPath: (path: string, additionalPaths?: string[]) => boolean;
   clearPendingFocusRequest: () => void;
   scrollToPath?: (path: string, align?: ScrollLogicalPosition) => Promise<boolean>;
   getEntryElement?: (path: string) => HTMLElement | null;
@@ -86,21 +88,29 @@ export function useFileBrowserFocus(options: {
     }
 
     if (request.type === 'path') {
-      const targetEntry = options.entries.value.find(
-        entry => arePathsEquivalent(entry.path, request.path),
-      );
-
-      if (!targetEntry) {
+      if (request.expiresAt !== undefined && Date.now() >= request.expiresAt) {
+        options.clearPendingFocusRequest();
         return;
       }
 
-      if (!options.selectEntryByPath(targetEntry.path)) {
+      const requestedPaths = [request.path, ...(request.additionalPaths ?? [])];
+      const [firstVisibleEntry, ...additionalEntries] = requestedPaths
+        .map(path => options.entries.value.find(entry => arePathsEquivalent(entry.path, path)))
+        .filter(entry => entry !== undefined);
+
+      if (!firstVisibleEntry) {
         return;
       }
 
-      const didFocus = await focusEntryInView(targetEntry.path);
+      const additionalPaths = additionalEntries.map(entry => entry.path);
 
-      if (didFocus) {
+      if (!options.selectEntryByPath(firstVisibleEntry.path, additionalPaths)) {
+        return;
+      }
+
+      const didFocus = await focusEntryInView(firstVisibleEntry.path);
+
+      if ((didFocus || request.expiresAt !== undefined) && options.pendingFocusRequest.value === request) {
         options.clearPendingFocusRequest();
       }
 

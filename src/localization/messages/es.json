@@ -1132,6 +1132,11 @@
     },
     "linkMetadataPerformanceWarning": "Puede aumentar el uso de memoria y reducir el rendimiento.",
     "items": "Elementos",
+    "propertyDetails": {
+      "owner": "Propietario: {name}",
+      "group": "Grupo: {name}",
+      "permissions": "Permisos: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "No se pudo leer el portapapeles. Intenta pegar de nuevo."
   },
   "openWith": {

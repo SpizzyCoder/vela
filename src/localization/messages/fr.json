@@ -1132,6 +1132,11 @@
     },
     "linkMetadataPerformanceWarning": "Peut augmenter l'utilisation de la mémoire et réduire les performances.",
     "items": "Éléments",
+    "propertyDetails": {
+      "owner": "Propriétaire : {name}",
+      "group": "Groupe : {name}",
+      "permissions": "Autorisations : {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "Impossible de lire le presse-papiers. Réessayez de coller."
   },
   "openWith": {

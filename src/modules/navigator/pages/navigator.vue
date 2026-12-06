@@ -12,7 +12,6 @@ import {
   onMounted,
   onUnmounted,
   watch,
-  nextTick,
   type Ref,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -96,7 +95,7 @@ type FileBrowserInstance = InstanceType<typeof FileBrowser> & {
   navigateToPath?: (path: string) => Promise<void>;
   openFile?: (path: string) => Promise<void>;
   refresh?: () => void | Promise<void>;
-  requestFocusEntryAfterRefresh?: (parentDirectoryPath: string, entryPath: string) => void;
+  requestFocusEntryAfterRefresh?: (parentDirectoryPath: string, entryPath: string | string[], expiresAt?: number) => void;
   startRename?: (entry: DirEntry) => void;
   getFocusedEntryRect?: () => DOMRect | null;
   selectEntryNearestTo?: (sourceRect: DOMRect | null) => Promise<void>;
@@ -274,7 +273,7 @@ watch(selectedEntries, (entries) => {
 const currentDirEntry = ref<DirEntry | null>(
   getDirectoryDirEntryFromTab(workspacesStore.currentTab),
 );
-const activeTabId = ref<string | null>(null);
+const activeTabId = computed(() => workspacesStore.currentTab?.id ?? null);
 
 watch(() => workspacesStore.currentTabGroup, (newGroup, oldGroup) => {
   const currentTabIds = new Set(
@@ -292,11 +291,7 @@ watch(() => workspacesStore.currentTabGroup, (newGroup, oldGroup) => {
 
   if (oldPrimaryTabId !== undefined && newPrimaryTabId !== oldPrimaryTabId) {
     selectedEntries.value = [];
-    currentDirEntry.value = getDirectoryDirEntryFromTab(newGroup?.[0]);
-
-    if (newPrimaryTabId !== undefined) {
-      activeTabId.value = newPrimaryTabId;
-    }
+    currentDirEntry.value = getDirectoryDirEntryFromTab(workspacesStore.currentTab ?? newGroup?.[0]);
   }
 });
 
@@ -416,14 +411,14 @@ watch(() => globalSearchStore.isOpen, (isOpen) => {
 
 watch(
   () => [
-    workspacesStore.pendingLaunchReveal,
-    workspacesStore.currentTab?.id,
+    workspacesStore.pendingLaunchRevealQueue,
+    getLaunchRevealPane()?.currentPath,
   ] as const,
-  async () => {
-    await nextTick();
-    applyPendingLaunchReveal();
+  applyPendingLaunchReveal,
+  {
+    deep: true,
+    flush: 'post',
   },
-  { deep: true },
 );
 
 function handleToggleSplitView() {
@@ -483,8 +478,6 @@ async function handleNavigationPanelNavigate(path: string) {
 
 function activateTabPane(tabId: string) {
   const tabIndex = workspacesStore.currentTabGroup?.findIndex(tab => tab.id === tabId) ?? -1;
-
-  activeTabId.value = tabId;
 
   if (tabIndex >= 0) {
     workspacesStore.setCurrentTabIndex(tabIndex);
@@ -555,7 +548,6 @@ function handlePaneEmptyAreaPointerDown(tabId: string, event: PointerEvent) {
 function setPaneRef(element: FileBrowserInstance | null, tabId: string) {
   if (element) {
     paneRefsMap.value.set(tabId, element);
-    applyPendingLaunchReveal();
   }
   else {
     paneRefsMap.value.delete(tabId);
@@ -646,24 +638,23 @@ function getNavigatorPaneRef(): FileBrowserInstance | undefined {
   return undefined;
 }
 
+function getLaunchRevealPane() {
+  const tabId = workspacesStore.currentTab?.id ?? workspacesStore.currentTabGroup?.[0]?.id;
+  return tabId ? paneRefsMap.value.get(tabId) : singlePaneRef.value;
+}
+
 function applyPendingLaunchReveal() {
-  const pendingLaunchReveal = workspacesStore.pendingLaunchReveal;
+  const pane = getLaunchRevealPane();
 
-  if (!pendingLaunchReveal) {
+  if (!pane?.currentPath || !pane.requestFocusEntryAfterRefresh) {
     return;
   }
 
-  const pane = getNavigatorPaneRef();
+  const reveal = workspacesStore.takePendingLaunchReveal(pane.currentPath);
 
-  if (!pane?.requestFocusEntryAfterRefresh) {
-    return;
+  if (reveal) {
+    pane.requestFocusEntryAfterRefresh(reveal.parentPath, reveal.entryPaths, reveal.expiresAt);
   }
-
-  pane.requestFocusEntryAfterRefresh(
-    pendingLaunchReveal.parentPath,
-    pendingLaunchReveal.entryPath,
-  );
-  workspacesStore.clearPendingLaunchReveal();
 }
 
 function getActivePaneRef(): FileBrowserInstance | undefined {

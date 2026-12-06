@@ -1132,6 +1132,11 @@
     "fillColumnWidth": "填充可用宽度",
     "setMinimumColumnWidths": "设置最小宽度",
     "items": "项目",
+    "propertyDetails": {
+      "owner": "所有者：{name}",
+      "group": "群组：{name}",
+      "permissions": "权限：{symbolicMode}（{mode}）"
+    },
     "clipboardReadFailed": "无法读取剪贴板。请重新粘贴。"
   },
   "openWith": {

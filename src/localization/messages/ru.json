@@ -1162,6 +1162,11 @@
     "fillColumnWidth": "Fill available width",
     "setMinimumColumnWidths": "Установить минимальную ширину",
     "items": "Элементы",
+    "propertyDetails": {
+      "owner": "Владелец: {name}",
+      "group": "Группа: {name}",
+      "permissions": "Права доступа: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "Не удалось прочитать буфер обмена. Попробуйте вставить ещё раз."
   },
   "openWith": {

@@ -30,6 +30,7 @@ mod raw_image_preview;
 mod startup_storage_bootstrap;
 mod system_clipboard;
 mod system_icons;
+mod system_integration;
 mod system_tray;
 mod terminal;
 #[cfg(windows)]
@@ -194,6 +195,13 @@ fn build_launch_context(
             .map(|path| path.to_string_lossy().into_owned())
     });
 
+    #[cfg(target_os = "linux")]
+    let args = {
+        let mut args = args;
+        system_integration::decode_cli_paths(&mut args);
+        args
+    };
+
     LaunchContext {
         args,
         cwd: resolved_cwd,
@@ -303,6 +311,10 @@ fn handle_second_instance(app: &tauri::AppHandle, argv: Vec<String>, cwd: String
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    if system_integration::skip_unconfigured_activation() {
+        return;
+    }
 
     app_dirs::prepare_isolated_environment();
     let mut context = tauri::generate_context!();
@@ -437,6 +449,27 @@ pub fn run() {
             open_with::get_modern_context_menu,
             open_with::invoke_modern_context_menu_item,
             open_with::open_native_properties,
+            open_with::set_default_app_for_mime,
+            system_integration::list_trash,
+            system_integration::trash_item_count,
+            system_integration::restore_trash_items,
+            system_integration::purge_trash_items,
+            system_integration::empty_trash,
+            system_integration::get_drive_eject_capabilities,
+            system_integration::eject_drive,
+            system_integration::get_file_properties,
+            system_integration::set_file_permissions,
+            system_integration::set_file_executable,
+            #[cfg(target_os = "linux")]
+            system_integration::get_linux_default_file_manager,
+            #[cfg(target_os = "linux")]
+            system_integration::set_linux_default_file_manager,
+            #[cfg(target_os = "linux")]
+            system_integration::get_file_manager_service_status,
+            #[cfg(target_os = "linux")]
+            system_integration::set_file_manager_service_enabled,
+            #[cfg(target_os = "linux")]
+            system_integration::take_file_manager_requests,
             system_clipboard::set_system_clipboard_files,
             system_clipboard::read_system_clipboard_files,
             system_clipboard::stage_system_clipboard_virtual_files,
@@ -507,6 +540,7 @@ fn setup_handler(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>>
     }
 
     system_tray::setup_system_tray(app.handle())?;
+    system_integration::setup(app.handle());
     #[cfg(target_os = "linux")]
     clipboard_watcher::ensure_clipboard_watcher(app.handle().clone());
     startup_storage_bootstrap::migrate_legacy_user_storage_filenames(app.handle());

@@ -1132,6 +1132,11 @@
     "fillColumnWidth": "Fill available width",
     "setMinimumColumnWidths": "Đặt độ rộng tối thiểu",
     "items": "Mục",
+    "propertyDetails": {
+      "owner": "Chủ sở hữu: {name}",
+      "group": "Nhóm: {name}",
+      "permissions": "Quyền: {symbolicMode} ({mode})"
+    },
     "clipboardReadFailed": "Không thể đọc bảng nhớ tạm. Hãy thử dán lại."
   },
   "openWith": {
