@@ -16,7 +16,7 @@
 | Kept from Sigma | Global search, Quick View, tags, command palette, LAN sharing, dashboard and home banner. |
 | Removed from Sigma | Extensions and the marketplace. |
 | Price | Free, no donation links. |
-| Distribution | GitHub Releases (AppImage, deb, rpm, Windows installer), Nix flake, Flathub, nixpkgs, AUR, winget. |
+| Distribution | GitHub Releases (AppImage, deb, rpm, Windows NSIS installer, SHA256SUMS) and the Nix flake in this repo. No store or distro submissions, decided by the owner on 2026-12-06. |
 | Languages | All 17 Sigma languages. |
 | Owner's PC | After 1.0, Vela becomes the default file manager on the owner's NixOS PC (Thunar stays installed). |
 
@@ -24,7 +24,7 @@
 
 | Topic | Decision | Why |
 | --- | --- | --- |
-| App ID | `io.github.svenbuild.Vela` | Flathub needs a reverse-DNS ID that the owner controls. |
+| App ID | `io.github.svenbuild.Vela` | The Linux desktop entry and AppStream metadata use a reverse-DNS ID under the owner's namespace. |
 | Pane cap | 16 | Owner asked for a cap between 10 and 20. |
 | Webview on Linux | WebKitGTK (Tauri default). The Chromium (CEF) variant is removed. | The CEF runtime is a stub in this checkout and doubles the build matrix. |
 | Returning file drags | A native drag that leaves Vela and comes back remains copy-only. | Outbound drags offer copy so the receiving app cannot delete the originals. |
@@ -36,10 +36,9 @@
 | Command palette | Kept with built-in commands only (open settings, reload window). | Its commands came from extensions. |
 | Themes | Only the built-in themes (dark, light, system) and icon themes (default, system). | Extra themes came from extensions. |
 | Icon | Placeholder in Glyph style: black rounded square, white dot-matrix V, one red dot. Source `src-tauri/icons/vela-icon.svg`. | Until a final icon exists. |
-| Release assets | `Vela-<version>-linux.AppImage`, `.deb`, `.rpm` and `Vela-<version>-windows-setup.exe`. The updater offers the AppImage on Linux and the setup on Windows. | One naming scheme for CI and updater. |
-| CI | Lint, types, unit tests, `cargo test` and a Linux debug build on Ubuntu 24.04, plus `cargo test` and a debug build on Windows. The Windows WebDriver e2e job is dropped from CI; it still runs locally with `npm run test:e2e`. | Keep CI to the agreed jobs. |
+| Release assets | `Vela-<version>-linux.AppImage`, `.deb`, `.rpm`, `Vela-<version>-windows-setup.exe` and `SHA256SUMS`. The updater offers the AppImage to self-managed Linux installs and the setup to installed Windows copies. Managed installs and copies without a matching asset get a release-page link. | One naming scheme for CI and updater. |
+| CI | Lint, types, unit tests, `cargo test` and a Linux debug build on Ubuntu 24.04, plus `cargo test` and a debug build on Windows. CI also evaluates the Nix flake without building. The Windows WebDriver e2e job is dropped from CI; it still runs locally with `npm run test:e2e`. | Keep CI to the agreed jobs. |
 | Windows portable | No portable zip in releases for now. The portable mode stays in the code. | Not in the 1.0 distribution list. |
-| Flatpak | Manifest kept and renamed to `io.github.svenbuild.Vela`, not built in CI yet. | Needed later for Flathub. |
 | License notice | LICENSE.md keeps Sigma's notice and adds that Vela is a modified version. | GPL-3 asks for a notice on modified works. |
 | Internal names | Internal identifiers such as the `sigma-ui` CSS classes and the `sfm://` virtual path stay. | Not visible to users; renaming adds risk without benefit. |
 | Pane model | A workspace holds a flat list of panes (each with its own tabs and active tab), a layout tree of horizontal and vertical splits with sizes in percent, and the focused pane. Splits in the same direction are merged into one row or column. | The flat list keeps tab lookups and path updates simple; the tree gives nested splits. |

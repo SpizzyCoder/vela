@@ -82,12 +82,10 @@ app with a screenshot (Linux; Windows where it applies).
 
 | Feature | Status | Checked |
 | --- | --- | --- |
-| AppImage, deb, rpm | todo | |
-| Package the Linux desktop entry and FileManager1 D-Bus activation | todo | See [Linux desktop integration](../packaging/linux/README.md) |
-| Flatpak manifest, Flathub submission | todo | |
-| Nix flake package, nixpkgs PR | todo | |
-| AUR package | todo | |
-| Windows installer, winget | todo | |
+| AppImage, deb, rpm | review | release workflow |
+| Package the Linux desktop entry and FileManager1 D-Bus activation | review | deb, rpm and Nix share the desktop ID and opt-in [service template](../packaging/linux/README.md) |
+| Nix flake package | review | flake build and headless launch |
+| Windows installer | review | release workflow |
 | README with screenshots | todo | |
 | All 17 languages complete | todo | |
 | Release 1.0 on GitHub | todo | |
