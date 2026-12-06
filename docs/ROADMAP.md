@@ -1,0 +1,91 @@
+# Roadmap to Vela 1.0
+
+Status: `todo`, `wip`, `review`, `done`. "Checked" means verified in the running
+app with a screenshot (Linux; Windows where it applies).
+
+## M0 Foundation
+
+| Feature | Status | Checked |
+| --- | --- | --- |
+| Dev shell (`shell.nix`), builds and runs on NixOS | done | yes |
+| Rebrand to Vela (name, IDs, icons, About, credits) | todo | |
+| Remove extensions/marketplace, macOS and CEF code | todo | |
+| Updater points to `svenbuild/vela` | todo | |
+| CI: lint, types, unit tests, Rust tests, Linux and Windows builds | todo | |
+
+## M1 Look and shell
+
+| Feature | Status | Checked |
+| --- | --- | --- |
+| Glyph design tokens, bundled fonts (Doto, Space Grotesk, Space Mono) | todo | |
+| Live Glyph palette (`glyph.json`), fallback black/white/red | todo | |
+| Title bar with window controls | todo | |
+| Command bar (New, Cut, Copy, Paste, Rename, Share, Delete, Sort, View, more) | todo | |
+| Navigation pane (Home, Gallery, Quick access, This PC, drives, Network, Trash) | todo | |
+| Details and preview pane | todo | |
+| Status bar | todo | |
+| Animations (glide easing, 140 ms) | todo | |
+
+## M2 Tabs and split view
+
+| Feature | Status | Checked |
+| --- | --- | --- |
+| Workspace model: panes with own tabs, schema migration | todo | |
+| Up to 16 panes, horizontal and vertical splits, resizable | todo | |
+| Drag tabs between panes | todo | |
+| Drag files between panes (move, Ctrl copy) | todo | |
+| Focused pane drives command bar and status bar | todo | |
+
+## M3 File views
+
+| Feature | Status | Checked |
+| --- | --- | --- |
+| Details view with columns | todo | |
+| List view | todo | |
+| Tiles view | todo | |
+| Icons: small, medium, large, extra large | todo | |
+| Sort and group by | todo | |
+| Multi-select (click, Shift, Ctrl, box) | todo | |
+| Context menu in Windows order | todo | |
+| Home page (recent, favourites, banner) | todo | |
+| Gallery page | todo | |
+| Quick View, global search, tags, command palette | todo | |
+
+## M4 File operations
+
+| Feature | Status | Checked |
+| --- | --- | --- |
+| Copy/move with progress and conflict dialog | todo | |
+| Undo | todo | |
+| Trash: browse, restore, empty | todo | |
+| Rename, new file/folder, batch rename | todo | |
+| Open with, set default app | todo | |
+| Properties with permissions and owner | todo | |
+| Archives: zip, tar(.gz/.xz/.zst), 7z | todo | |
+| Thumbnails: images, RAW, video, PDF | todo | |
+
+## M5 System integration
+
+| Feature | Status | Checked |
+| --- | --- | --- |
+| USB drives: mount, unmount, eject | todo | |
+| Network: SMB, SFTP, NFS | todo | |
+| Clipboard with other apps (Wayland, cut and copy) | todo | |
+| Drag and drop with other apps (Wayland, Windows) | todo | |
+| Default file manager (xdg-mime, FileManager1 DBus; Windows) | todo | |
+| Windows shortcuts | todo | |
+| LAN sharing | todo | |
+
+## M6 Release
+
+| Feature | Status | Checked |
+| --- | --- | --- |
+| AppImage, deb, rpm | todo | |
+| Flatpak manifest, Flathub submission | todo | |
+| Nix flake package, nixpkgs PR | todo | |
+| AUR package | todo | |
+| Windows installer, winget | todo | |
+| README with screenshots | todo | |
+| All 17 languages complete | todo | |
+| Release 1.0 on GitHub | todo | |
+| Vela as default file manager on the owner's PC | todo | |
