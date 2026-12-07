@@ -1620,5 +1620,8 @@
     "read": "Klasör yükleniyor",
     "process": "İşleniyor",
     "transfer": "Aktarılıyor"
+  },
+  "driveTooltip": {
+    "usage": "{total} alanın {used} kadarı dolu, {free} boş (%{percent})"
   }
 }

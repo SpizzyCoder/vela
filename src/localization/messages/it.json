@@ -1620,5 +1620,8 @@
     "read": "Caricamento cartella",
     "process": "Elaborazione",
     "transfer": "Trasferimento"
+  },
+  "driveTooltip": {
+    "usage": "{used} usati di {total}, {free} liberi ({percent}%)"
   }
 }

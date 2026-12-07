@@ -1620,5 +1620,8 @@
     "read": "טוען תיקייה",
     "process": "מעבד",
     "transfer": "מעביר"
+  },
+  "driveTooltip": {
+    "usage": "{used} בשימוש מתוך {total}, {free} פנויים ({percent}%)"
   }
 }

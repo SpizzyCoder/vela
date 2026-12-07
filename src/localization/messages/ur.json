@@ -1620,5 +1620,8 @@
     "read": "فولڈر لوڈ ہو رہا ہے",
     "process": "پروسیس ہو رہا ہے",
     "transfer": "منتقل ہو رہا ہے"
+  },
+  "driveTooltip": {
+    "usage": "{total} میں سے {used} استعمال شدہ، {free} خالی ({percent}%)"
   }
 }

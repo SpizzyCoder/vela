@@ -1620,5 +1620,8 @@
     "read": "Թղթապանակը բեռնվում է",
     "process": "Մշակվում է",
     "transfer": "Փոխանցվում է"
+  },
+  "driveTooltip": {
+    "usage": "Օգտագործված է {used}՝ {total}-ից, ազատ է {free} ({percent}%)"
   }
 }

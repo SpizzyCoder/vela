@@ -1620,5 +1620,8 @@
     "read": "Cargando carpeta",
     "process": "Procesando",
     "transfer": "Transfiriendo"
+  },
+  "driveTooltip": {
+    "usage": "{used} usados de {total}, {free} libres ({percent} %)"
   }
 }

@@ -1620,5 +1620,8 @@
     "read": "Đang tải thư mục",
     "process": "Đang xử lý",
     "transfer": "Đang chuyển"
+  },
+  "driveTooltip": {
+    "usage": "Đã dùng {used} trên {total}, còn trống {free} ({percent}%)"
   }
 }
