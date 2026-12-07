@@ -81,7 +81,10 @@ const rootProps = computed<Record<string, unknown>>(() => {
       class="info-panel-header__icon"
       :class="{ 'info-panel-header__icon--folder': selectedEntry?.is_dir }"
     />
-    <span class="info-panel-header__name">
+    <span
+      class="info-panel-header__name"
+      dir="auto"
+    >
       {{ entryName || t('noData') }}
     </span>
     <div
@@ -158,5 +161,10 @@ const rootProps = computed<Record<string, unknown>>(() => {
   opacity: 1;
   pointer-events: auto;
   transition: opacity var(--hover-transition-duration-in);
+}
+
+/* A name with its own text direction still lines up with the right-to-left layout */
+[dir="rtl"] .info-panel-header__name {
+  text-align: right;
 }
 </style>

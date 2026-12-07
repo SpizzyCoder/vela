@@ -212,7 +212,10 @@ async function handleRemove(clickEvent: MouseEvent) {
     </div>
 
     <div class="drive-card__content">
-      <div class="drive-card__name">
+      <div
+        class="drive-card__name"
+        dir="auto"
+      >
         {{ drive.name }}
       </div>
 
@@ -222,7 +225,11 @@ async function handleRemove(clickEvent: MouseEvent) {
         :is-low-space="isLowSpace"
       />
 
-      <div class="drive-card__space-info">
+      <!-- A path (share without size data) reads left to right in every language -->
+      <div
+        class="drive-card__space-info"
+        :dir="drive.is_mounted && !hasSpaceData && !isMounting ? 'ltr' : undefined"
+      >
         <template v-if="isMounting">
           {{ t('mounting') }}...
         </template>
@@ -392,5 +399,11 @@ async function handleRemove(clickEvent: MouseEvent) {
 .drive-card__eject:hover {
   background-color: hsl(var(--accent));
   color: hsl(var(--accent-foreground));
+}
+
+/* A name with its own text direction still lines up with the right-to-left layout */
+[dir="rtl"] .drive-card__name,
+[dir="rtl"] .drive-card__space-info {
+  text-align: right;
 }
 </style>

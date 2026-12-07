@@ -28,7 +28,7 @@ import { isFavoriteFile } from '@/utils/dashboard-item-is-file';
 import { resolveDirEntry } from '@/utils/virtual-locations';
 import { NETWORK_VIRTUAL_PATH } from '@/utils/virtual-path-constants';
 import { arePathsEquivalent } from '@/utils/file-operation-paths';
-import { getPathDisplayName } from '@/utils/normalize-path';
+import { getPathDisplayName, getPathDisplayValue } from '@/utils/normalize-path';
 import { DirEntryInteractive } from '@/components/dir-entry-interactive';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { DriveEntryMetadata, DriveInfo } from '@/types/drive-info';
@@ -115,7 +115,8 @@ function getDriveItem(drive: DriveInfo): NavPaneItem {
     icon: getDriveIconComponent(driveMetadata),
     driveMetadata,
     path: drive.path,
-    tag: drive.drive_type === 'Network' ? drive.file_system : undefined,
+    // Windows names already say where the share is, and its file system says little (NTFS)
+    tag: drive.drive_type === 'Network' && !platform.isWindows ? drive.file_system : undefined,
     meter: drive.drive_type === 'Network'
       ? undefined
       : {
@@ -293,7 +294,10 @@ function handleMouseDown(event: MouseEvent, item: NavPaneItem) {
                   :is="item.icon"
                   class="vela-icon nav-pane__icon"
                 />
-                <span class="nav-pane__text">{{ item.label }}</span>
+                <span
+                  class="nav-pane__text"
+                  dir="auto"
+                >{{ item.label }}</span>
                 <span
                   v-if="item.tag"
                   class="nav-pane__tag"
@@ -311,7 +315,7 @@ function handleMouseDown(event: MouseEvent, item: NavPaneItem) {
                 </span>
               </button>
             </TooltipTrigger>
-            <TooltipContent>{{ item.path }}</TooltipContent>
+            <TooltipContent>{{ getPathDisplayValue(item.path ?? '') }}</TooltipContent>
           </Tooltip>
         </component>
       </template>
@@ -330,7 +334,10 @@ function handleMouseDown(event: MouseEvent, item: NavPaneItem) {
           :is="item.icon"
           class="vela-icon nav-pane__icon"
         />
-        <span class="nav-pane__text">{{ item.label }}</span>
+        <span
+          class="nav-pane__text"
+          dir="auto"
+        >{{ item.label }}</span>
       </button>
     </div>
   </nav>
@@ -418,5 +425,10 @@ function handleMouseDown(event: MouseEvent, item: NavPaneItem) {
   font: var(--vela-text-2xs) var(--vela-font-mono);
   letter-spacing: var(--vela-label-track);
   text-transform: uppercase;
+}
+
+/* A name with its own text direction still lines up with the right-to-left layout */
+[dir="rtl"] .nav-pane__text {
+  text-align: right;
 }
 </style>
