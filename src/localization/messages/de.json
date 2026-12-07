@@ -1396,7 +1396,15 @@
     "commandName": "Befehlsname",
     "commandNamePlaceholder": "z.B. VLC mit Untertiteln",
     "programPath": "Programmpfad",
-    "noCustomCommands": "Noch keine benutzerdefinierten Befehle. Fügen Sie einen Befehl hinzu, um Dateien mit bestimmten Flags zu öffnen."
+    "noCustomCommands": "Noch keine benutzerdefinierten Befehle. Fügen Sie einen Befehl hinzu, um Dateien mit bestimmten Flags zu öffnen.",
+    "chooseAppTitle": "App auswählen",
+    "searchApps": "Apps durchsuchen",
+    "otherApps": "Weitere Apps",
+    "itemCount": "{count} Elemente",
+    "alwaysUseForType": "Immer diese App für {type}-Dateien verwenden",
+    "chooseAnotherAppOneFile": "Andere App auswählen (nur eine Datei markieren)",
+    "failedToSetDefault": "Standard-App konnte nicht festgelegt werden",
+    "mimeappsSymlink": "~/.config/mimeapps.list ist ein Link, den ein anderes Werkzeug verwaltet. Ändere die Standard-Apps dort."
   },
   "moreOptions": {
     "loading": "Optionen werden geladen...",

@@ -1430,7 +1430,15 @@
     "commandName": "Ime ukaza",
     "commandNamePlaceholder": "npr. VLC s podnapisi",
     "programPath": "Pot do programa",
-    "noCustomCommands": "Še ni ukazov po meri. Dodajte ukaz po meri za odpiranje datotek s posebnimi zastavicami."
+    "noCustomCommands": "Še ni ukazov po meri. Dodajte ukaz po meri za odpiranje datotek s posebnimi zastavicami.",
+    "chooseAppTitle": "Izberi aplikacijo",
+    "searchApps": "Iskanje aplikacij",
+    "otherApps": "Druge aplikacije",
+    "itemCount": "Elementov: {count}",
+    "alwaysUseForType": "Vedno uporabi to aplikacijo za datoteke {type}",
+    "chooseAnotherAppOneFile": "Izberi drugo aplikacijo (izberite samo eno datoteko)",
+    "failedToSetDefault": "Privzete aplikacije ni bilo mogoče nastaviti",
+    "mimeappsSymlink": "~/.config/mimeapps.list je povezava, ki jo upravlja drugo orodje. Privzete aplikacije spremenite tam."
   },
   "moreOptions": {
     "loading": "Nalagam možnosti...",

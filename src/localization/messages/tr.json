@@ -1396,7 +1396,15 @@
     "commandName": "Komut adı",
     "commandNamePlaceholder": "örn. Altyazılı VLC",
     "programPath": "Program yolu",
-    "noCustomCommands": "Henüz özel komut yok. Dosyaları belirli bayraklarla açmak için özel komut ekleyin."
+    "noCustomCommands": "Henüz özel komut yok. Dosyaları belirli bayraklarla açmak için özel komut ekleyin.",
+    "chooseAppTitle": "Uygulama seçin",
+    "searchApps": "Uygulama ara",
+    "otherApps": "Diğer uygulamalar",
+    "itemCount": "{count} öğe",
+    "alwaysUseForType": "{type} dosyaları için her zaman bu uygulamayı kullan",
+    "chooseAnotherAppOneFile": "Başka bir uygulama seçin (yalnızca bir dosya seçin)",
+    "failedToSetDefault": "Varsayılan uygulama ayarlanamadı",
+    "mimeappsSymlink": "~/.config/mimeapps.list başka bir aracın yönettiği bir bağlantıdır. Varsayılan uygulamaları orada değiştirin."
   },
   "moreOptions": {
     "loading": "Seçenekler yükleniyor...",
