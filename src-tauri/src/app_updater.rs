@@ -502,8 +502,7 @@ fn pick_release_installer_asset(_assets: &[Value], _portable: bool) -> Option<(S
 fn is_managed_by_external_package_manager() -> bool {
     #[cfg(target_os = "linux")]
     {
-        std::env::current_exe()
-            .is_ok_and(|path| path.starts_with("/nix/store") || path.starts_with("/usr"))
+        !crate::app_dirs::running_as_appimage()
     }
     #[cfg(not(target_os = "linux"))]
     {
