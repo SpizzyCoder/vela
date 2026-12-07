@@ -889,7 +889,9 @@
     "storageResetToDefaultsDescription": "Kaydedilen verilerin bir kısmı bozulmuştu ve kullanılabilir bir yedek yoktu, bu yüzden varsayılan değerlere sıfırlandı.",
     "undo": "Geri al",
     "undoFailed": "Geri alınamadı",
-    "redoFailed": "Yinelenemedi"
+    "redoFailed": "Yinelenemedi",
+    "fileInUse": "Dosya kullanımda veya erişim reddedildi",
+    "fileInUseNamed": "Dosya kullanımda veya erişim reddedildi: {name}"
   },
   "contextMenus": {
     "dirItem": {
@@ -1361,7 +1363,13 @@
       "tiles": "Döşemeler"
     },
     "linkNeedsParent": "Bağlantı oluşturmak için bir üst klasör gerekir.",
-    "invalidNameHint": "Ad boş olamaz ve şu karakterleri içeremez: \\ / : * ? \" < > {'|'}"
+    "invalidName": {
+      "empty": "Bir ad girin.",
+      "character": "Ad {character} içeremez",
+      "reserved": "{name} ayrılmış bir addır.",
+      "trailingDotOrSpace": "Ad nokta veya boşlukla bitemez.",
+      "tooLong": "Ad çok uzun."
+    }
   },
   "openWith": {
     "loadingPrograms": "Programlar yükleniyor...",

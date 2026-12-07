@@ -889,7 +889,9 @@
     "storageResetToDefaultsDescription": "Alcuni dati salvati erano danneggiati e non era disponibile alcun backup, quindi sono stati reimpostati ai valori predefiniti.",
     "undo": "Annulla operazione",
     "undoFailed": "Impossibile annullare l'operazione",
-    "redoFailed": "Impossibile ripristinare"
+    "redoFailed": "Impossibile ripristinare",
+    "fileInUse": "Il file è in uso o l'accesso è negato",
+    "fileInUseNamed": "Il file è in uso o l'accesso è negato: {name}"
   },
   "contextMenus": {
     "dirItem": {
@@ -1361,7 +1363,13 @@
       "tiles": "Riquadri"
     },
     "linkNeedsParent": "Per creare un collegamento serve una cartella superiore.",
-    "invalidNameHint": "Un nome non può essere vuoto né contenere \\ / : * ? \" < > {'|'}"
+    "invalidName": {
+      "empty": "Inserisci un nome.",
+      "character": "Un nome non può contenere {character}",
+      "reserved": "{name} è un nome riservato.",
+      "trailingDotOrSpace": "Un nome non può terminare con un punto o uno spazio.",
+      "tooLong": "Il nome è troppo lungo."
+    }
   },
   "openWith": {
     "loadingPrograms": "Caricamento programmi...",
