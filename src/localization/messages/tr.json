@@ -799,6 +799,8 @@
     "moveCurrentDirectoryToTrash": "Geçerli dizini çöp kutusuna taşı",
     "deleteCurrentDirectoryFromDrive": "Geçerli dizini sürücüden sil",
     "toggleCommandPalette": "Open / close command palette",
+    "navigateFirst": "İlk öğeyi seç",
+    "navigateLast": "Son öğeyi seç",
     "undo": "Son dosya işlemini geri al",
     "redo": "Geri alınan son dosya işlemini yinele"
   },

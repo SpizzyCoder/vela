@@ -799,6 +799,8 @@
     "moveCurrentDirectoryToTrash": "Chuyển thư mục hiện tại vào thùng rác",
     "deleteCurrentDirectoryFromDrive": "Xóa thư mục hiện tại khỏi ổ đĩa",
     "toggleCommandPalette": "Open / close command palette",
+    "navigateFirst": "Chọn mục đầu tiên",
+    "navigateLast": "Chọn mục cuối cùng",
     "undo": "Hoàn tác thao tác tệp gần nhất",
     "redo": "Làm lại thao tác tệp vừa hoàn tác"
   },

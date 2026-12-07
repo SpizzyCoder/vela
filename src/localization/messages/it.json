@@ -799,6 +799,8 @@
     "moveCurrentDirectoryToTrash": "Sposta la directory corrente nel cestino",
     "deleteCurrentDirectoryFromDrive": "Elimina la directory corrente dall'unità",
     "toggleCommandPalette": "Open / close command palette",
+    "navigateFirst": "Seleziona il primo elemento",
+    "navigateLast": "Seleziona l’ultimo elemento",
     "undo": "Annulla l'ultima operazione sui file",
     "redo": "Ripeti l'ultima operazione annullata"
   },

@@ -11,7 +11,9 @@ import { useDismissalLayerStore } from '@/stores/runtime/dismissal-layer';
 import { useQuickViewStore } from '@/stores/runtime/quick-view';
 import { useGlobalSearchStore } from '@/stores/runtime/global-search';
 import { useWorkspacesStore } from '@/stores/storage/workspaces';
+import { NAVIGATOR_LIST_INLINE_SCROLL_NAMESPACE } from '@/stores/runtime/scroll-restoration';
 import { useScrollRestoration } from '@/composables/use-scroll-restoration';
+import { useTextDirection } from '@/composables/use-text-direction';
 import type { DirEntry, DirContents } from '@/types/dir-entry';
 import type { NavigatorGrouping } from '@/types/user-settings';
 import type { Tab } from '@/types/workspaces';
@@ -353,20 +355,25 @@ export function useFileBrowser(options: UseFileBrowserOptions) {
     }
   });
 
+  const { isRtl } = useTextDirection();
   const virtualLayout = useFileBrowserVirtualLayout({
     entries: visualEntries,
     viewMode: options.viewMode,
     entryDescription: options.entryDescription,
     increaseFileViewGaps: () => increaseFileViewGaps.value,
     grouping: () => grouping.value,
+    isRtl: () => isRtl.value,
   });
   const scrollStateKey = computed(() => options.scrollStateKey?.());
 
-  useScrollRestoration({
+  const { cancelPendingRestore: cancelPendingScrollRestore } = useScrollRestoration({
     stateKey: scrollStateKey,
     scrollContainerRef: virtualLayout.scrollViewportRef,
     setScrollTop: virtualLayout.setScrollTop,
     setScrollInline: virtualLayout.setScrollInline,
+    inlineStateNamespace: () => virtualLayout.scrollAxis.value === 'x'
+      ? NAVIGATOR_LIST_INLINE_SCROLL_NAMESPACE
+      : undefined,
     restoreTriggers: [dataSource.isLoading, virtualLayout.totalSize],
     isLayoutSettled: () => !dataSource.isLoading.value,
   });
@@ -403,7 +410,6 @@ export function useFileBrowser(options: UseFileBrowserOptions) {
     selectEntryByPath: selection.selectEntryByPath,
     clearPendingFocusRequest: selection.clearPendingFocusRequest,
     scrollToPath: virtualLayout.scrollToPath,
-    getEntryElement: virtualLayout.getEntryElement,
   });
 
   function setEntriesContainerRef(element: Element | ComponentPublicInstance | null) {
@@ -509,6 +515,8 @@ export function useFileBrowser(options: UseFileBrowserOptions) {
     isRtl: () => virtualLayout.isRtl.value,
     selectEntry: entry => selection.setSelection([entry]),
     selectRange: selection.selectRange,
+    clearPendingFocusRequest: selection.clearPendingFocusRequest,
+    cancelPendingScrollRestore,
     scrollToPath: virtualLayout.scrollToPath,
     getEntryElement: virtualLayout.getEntryElement,
     getGridNavigationEntry: virtualLayout.getGridNavigationEntry,
@@ -572,15 +580,11 @@ export function useFileBrowser(options: UseFileBrowserOptions) {
 
     if (!entry) return;
 
+    keyboardNav.cancelPendingNavigation();
     selection.selectEntryByPath(entry.path);
-    await virtualLayout.scrollToPath(entry.path);
-    await nextTick();
-
-    const element = virtualLayout.getEntryElement(entry.path);
-
-    if (element) {
+    await virtualLayout.scrollToPath(entry.path, 'nearest', (element) => {
       element.focus({ preventScroll: true });
-    }
+    });
   }
 
   function handleVirtualScroll(event: Event) {
@@ -765,6 +769,8 @@ export function useFileBrowser(options: UseFileBrowserOptions) {
     navigateDown: keyboardNav.navigateDown,
     navigateLeft: keyboardNav.navigateLeft,
     navigateRight: keyboardNav.navigateRight,
+    navigateFirst: (extendSelection?: boolean) => keyboardNav.navigateBoundary('start', extendSelection),
+    navigateLast: (extendSelection?: boolean) => keyboardNav.navigateBoundary('end', extendSelection),
     openSelected: keyboardNav.openSelected,
   };
 }

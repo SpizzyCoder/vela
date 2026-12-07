@@ -799,6 +799,8 @@
     "moveCurrentDirectoryToTrash": "将当前目录移至垃圾箱",
     "deleteCurrentDirectoryFromDrive": "从驱动器中删除当前目录",
     "toggleCommandPalette": "打开/关闭命令面板",
+    "navigateFirst": "选择第一项",
+    "navigateLast": "选择最后一项",
     "undo": "撤销上一次文件操作",
     "redo": "重做上一次撤销的文件操作"
   },

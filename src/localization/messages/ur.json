@@ -832,6 +832,8 @@
     "deleteSelectedItemsFromDrive": "ڈرائیو سے حذف کریں",
     "moveCurrentDirectoryToTrash": "موجودہ ڈائریکٹری کو ری سائیکل بن میں بھیجیں",
     "deleteCurrentDirectoryFromDrive": "موجودہ ڈائریکٹری کو ڈرائیو سے حذف کریں",
+    "navigateFirst": "پہلا آئٹم منتخب کریں",
+    "navigateLast": "آخری آئٹم منتخب کریں",
     "undo": "آخری فائل کارروائی کالعدم کریں",
     "redo": "کالعدم کی گئی آخری کارروائی دوبارہ کریں"
   },

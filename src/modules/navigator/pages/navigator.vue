@@ -75,6 +75,7 @@ import {
   hasBlockingDismissalLayersForNavigatorShortcuts,
   hasBlockingRekaDismissableLayersForNavigatorShortcuts,
   isExtendSelectionShortcutEvent,
+  isNavigatorNavigationControlFocused,
 } from '@/modules/navigator/utils/navigator-shortcut-guards';
 import { arePathsEquivalent, getParentPath } from '@/utils/file-operation-paths';
 import {
@@ -1078,10 +1079,10 @@ function callActivePaneMethod(method: keyof Pick<
 }
 
 function callActivePaneNavigate(
-  method: 'navigateUp' | 'navigateDown' | 'navigateLeft' | 'navigateRight',
+  method: 'navigateUp' | 'navigateDown' | 'navigateLeft' | 'navigateRight' | 'navigateFirst' | 'navigateLast',
   event?: KeyboardEvent | MouseEvent,
 ): boolean {
-  if (isNavigationPanelFocused()) return false;
+  if (isNavigatorNavigationControlFocused(navigationPanelFrameRef.value)) return false;
 
   if (hasBlockingDismissalLayersForNavigatorShortcuts()) return false;
 
@@ -1178,6 +1179,8 @@ function registerShortcutHandlers() {
   shortcutsStore.registerHandler('navigateDown', event => callActivePaneNavigate('navigateDown', event));
   shortcutsStore.registerHandler('navigateLeft', event => callActivePaneNavigate('navigateLeft', event));
   shortcutsStore.registerHandler('navigateRight', event => callActivePaneNavigate('navigateRight', event));
+  shortcutsStore.registerHandler('navigateFirst', event => callActivePaneNavigate('navigateFirst', event));
+  shortcutsStore.registerHandler('navigateLast', event => callActivePaneNavigate('navigateLast', event));
   shortcutsStore.registerHandler('openSelected', handleOpenSelectedShortcut, { checkItemSelected: hasSelectedItems });
   shortcutsStore.registerHandler('navigateHistoryBack', handleNavigateHistoryBackShortcut);
   shortcutsStore.registerHandler('navigateHistoryForward', handleNavigateHistoryForwardShortcut);

@@ -46,6 +46,12 @@ export type {
   FileBrowserVirtualRow,
 } from '../utils/file-browser-virtual-rows';
 
+export type ScrollToFileBrowserPath = (
+  path: string,
+  align?: ScrollLogicalPosition,
+  onReveal?: (element: HTMLElement) => void,
+) => Promise<boolean>;
+
 const LIST_SECTION_HEADER_HEIGHT = 42;
 // Default of --vela-row; the description line adds a fixed height below the name.
 const LIST_ENTRY_HEIGHT = 26;
@@ -127,7 +133,7 @@ function getStatusBarOverlap(viewport: HTMLElement, statusBar: HTMLElement | nul
   return overlap > 0 ? overlap + STATUS_BAR_BORDER_CLEARANCE : 0;
 }
 
-function getVirtualContentOffset(viewport: HTMLElement): {
+function getVirtualContentOffset(viewport: HTMLElement, isRtl: boolean): {
   top: number;
   inlineStart: number;
 } {
@@ -143,7 +149,7 @@ function getVirtualContentOffset(viewport: HTMLElement): {
   const spacerRect = virtualSpacer.getBoundingClientRect();
   const viewportRect = viewport.getBoundingClientRect();
   const scrollInline = Math.abs(viewport.scrollLeft);
-  const inlineStart = isRtlElement(viewport)
+  const inlineStart = isRtl
     ? viewportRect.right - spacerRect.right + scrollInline
     : spacerRect.left - viewportRect.left + scrollInline;
 
@@ -151,10 +157,6 @@ function getVirtualContentOffset(viewport: HTMLElement): {
     top: Math.max(0, spacerRect.top - viewportRect.top + viewport.scrollTop),
     inlineStart: Math.max(0, inlineStart),
   };
-}
-
-function isRtlElement(element: HTMLElement): boolean {
-  return getComputedStyle(element).direction === 'rtl';
 }
 
 function escapeCssAttribute(value: string): string {
@@ -487,6 +489,7 @@ export function useFileBrowserVirtualLayout(options: {
   entryDescription?: (entry: DirEntry) => string | undefined;
   increaseFileViewGaps?: () => boolean;
   grouping: () => NavigatorGrouping;
+  isRtl: () => boolean;
 }) {
   const scrollViewportRef = ref<HTMLElement | null>(null);
   const viewportHeight = ref(0);
@@ -498,8 +501,9 @@ export function useFileBrowserVirtualLayout(options: {
   const scrollInline = ref(0);
   const virtualContentOffset = ref(0);
   const virtualContentOffsetInline = ref(0);
-  const isRtl = ref(false);
+  const isRtl = computed(options.isRtl);
   let viewportResizeObserver: ResizeObserver | null = null;
+  let scrollRequestId = 0;
 
   const layout = computed(() => getViewModeLayout(options.viewMode()));
   const scrollAxis = computed(() => getViewModeScrollAxis(options.viewMode(), options.grouping()));
@@ -626,9 +630,8 @@ export function useFileBrowserVirtualLayout(options: {
 
     const fileBrowser = viewport.closest<HTMLElement>(FILE_BROWSER_SELECTOR);
     const statusBar = fileBrowser?.querySelector<HTMLElement>(STATUS_BAR_SELECTOR);
-    const contentOffset = getVirtualContentOffset(viewport);
+    const contentOffset = getVirtualContentOffset(viewport, isRtl.value);
 
-    isRtl.value = isRtlElement(viewport);
     viewportHeight.value = viewport.clientHeight;
 
     // List columns make the content as wide as all columns. Measuring it there would give the next
@@ -742,16 +745,13 @@ export function useFileBrowserVirtualLayout(options: {
   }
 
   async function ensureEntryElementInView(
-    path: string,
+    entryElement: HTMLElement,
     row: FileBrowserVirtualRow,
     align: ScrollLogicalPosition,
   ) {
-    await nextTick();
-
     const viewport = scrollViewportRef.value;
-    const entryElement = getEntryElement(path);
 
-    if (!viewport || !entryElement) {
+    if (!viewport) {
       return;
     }
 
@@ -878,7 +878,8 @@ export function useFileBrowserVirtualLayout(options: {
     await nextTick();
   }
 
-  async function scrollToPath(path: string, align: ScrollLogicalPosition = 'nearest'): Promise<boolean> {
+  const scrollToPath: ScrollToFileBrowserPath = async (path, align = 'nearest', onReveal) => {
+    const requestId = ++scrollRequestId;
     const row = findRowByPath(path);
 
     if (!row) {
@@ -892,19 +893,24 @@ export function useFileBrowserVirtualLayout(options: {
         requestAnimationFrame(() => resolveFrame());
       });
 
+      if (requestId !== scrollRequestId) return false;
+
       const entryElement = getEntryElement(path);
 
       if (entryElement) {
         if (scrollAxis.value === 'y') {
-          await ensureEntryElementInView(path, row, align);
+          await ensureEntryElementInView(entryElement, row, align);
         }
 
+        if (requestId !== scrollRequestId) return false;
+
+        onReveal?.(entryElement);
         return true;
       }
     }
 
     return false;
-  }
+  };
 
   async function scrollToIndex(index: number, align: ScrollLogicalPosition = 'nearest'): Promise<boolean> {
     const entry = options.entries.value[index];
@@ -948,7 +954,16 @@ export function useFileBrowserVirtualLayout(options: {
     scheduleViewportSizeUpdate();
   });
 
+  watch(isRtl, () => {
+    if (scrollAxis.value === 'x') {
+      setScrollInline(0);
+    }
+
+    updateViewportSize();
+  }, { flush: 'post' });
+
   onBeforeUnmount(() => {
+    scrollRequestId += 1;
     disconnectViewportResizeObserver();
   });
 

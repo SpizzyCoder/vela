@@ -832,6 +832,8 @@
     "deleteSelectedItemsFromDrive": "Ջնջել սկավառակից",
     "moveCurrentDirectoryToTrash": "Ընթացիկ պանակը գցել աղբարկղ",
     "deleteCurrentDirectoryFromDrive": "Ջնջել ընթացիկ պանակը սկավառակից",
+    "navigateFirst": "Ընտրել առաջին տարրը",
+    "navigateLast": "Ընտրել վերջին տարրը",
     "undo": "Հետարկել վերջին ֆայլային գործողությունը",
     "redo": "Կրկնել վերջին հետարկված գործողությունը"
   },

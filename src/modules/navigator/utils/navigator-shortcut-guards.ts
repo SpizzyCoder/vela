@@ -33,3 +33,9 @@ export function isExtendSelectionShortcutEvent(
 ): boolean {
   return event instanceof KeyboardEvent && event.shiftKey;
 }
+
+export function isNavigatorNavigationControlFocused(navigationPanel?: { containsFocus: () => boolean } | null): boolean {
+  return navigationPanel?.containsFocus() === true || !!document.activeElement?.closest(
+    'select, [role="separator"], [role="slider"], [role="combobox"], [role="listbox"], [role="tablist"]',
+  );
+}

@@ -3,10 +3,11 @@
 // Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
 import { computed, ref } from 'vue';
+import { flushPromises } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import type { DirEntry } from '@/types/dir-entry';
 import { useFileBrowserKeyboardNavigation } from '../use-file-browser-keyboard-navigation';
-import type { FileBrowserGridDirection } from '../use-file-browser-virtual-layout';
+import type { FileBrowserGridDirection, ScrollToFileBrowserPath } from '../use-file-browser-virtual-layout';
 import {
   applyRangeSelection,
   getEntriesInInclusiveRange,
@@ -41,6 +42,9 @@ function createKeyboardNavigationHarness(options: {
   grouping?: () => NavigatorGrouping;
   initialSelection?: DirEntry;
   getGridNavigationEntry?: (path: string, direction: FileBrowserGridDirection) => DirEntry | null;
+  getEntryElement?: (path: string) => HTMLElement | null;
+  clearPendingFocusRequest?: () => void;
+  cancelPendingScrollRestore?: () => void;
   columnsFlowDown?: boolean;
   isRtl?: boolean;
 }) {
@@ -81,6 +85,13 @@ function createKeyboardNavigationHarness(options: {
     focusedEntry.value = toEntry;
   });
 
+  const scrollToPath = vi.fn<ScrollToFileBrowserPath>(async (path, _align, onReveal) => {
+    const element = options.getEntryElement?.(path);
+
+    if (element) onReveal?.(element);
+
+    return true;
+  });
   const navigation = useFileBrowserKeyboardNavigation({
     orderedEntries,
     orderedEntryIndexByPath,
@@ -92,7 +103,10 @@ function createKeyboardNavigationHarness(options: {
     isRtl: () => options.isRtl ?? false,
     selectEntry,
     selectRange,
-    scrollToPath: vi.fn(async () => true),
+    clearPendingFocusRequest: options.clearPendingFocusRequest ?? vi.fn(),
+    cancelPendingScrollRestore: options.cancelPendingScrollRestore ?? vi.fn(),
+    scrollToPath,
+    getEntryElement: options.getEntryElement,
     getGridNavigationEntry: options.getGridNavigationEntry,
     goBack: vi.fn(),
     openEntries: vi.fn(),
@@ -106,6 +120,7 @@ function createKeyboardNavigationHarness(options: {
     focusedEntry,
     selectEntry,
     selectRange,
+    scrollToPath,
   };
 }
 
@@ -220,6 +235,96 @@ describe('useFileBrowserKeyboardNavigation', () => {
 
     navigation.navigateRight();
     expect(selectedEntries.value.map(entry => entry.name)).toEqual(['c']);
+  });
+
+  it('selects, reveals and focuses both ends of the List view in reading order', async () => {
+    const entries = ['first', 'middle', 'last'].map(name => createEntry(name));
+    const element = document.createElement('button');
+    const focus = vi.spyOn(element, 'focus');
+    const getEntryElement = vi.fn(() => element);
+    const { navigation, selectedEntries, scrollToPath } = createKeyboardNavigationHarness({
+      entries,
+      columnsFlowDown: true,
+      grouping: () => 'none',
+      initialSelection: entries[1],
+      isRtl: true,
+      getEntryElement,
+    });
+
+    for (const [boundary, entry] of [['end', entries[2]], ['start', entries[0]]] as const) {
+      navigation.navigateBoundary(boundary);
+      await flushPromises();
+
+      expect(selectedEntries.value).toEqual([entry]);
+      expect(scrollToPath).toHaveBeenLastCalledWith(entry.path, 'nearest', expect.any(Function));
+      expect(getEntryElement).toHaveBeenLastCalledWith(entry.path);
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    }
+
+    expect(focus).toHaveBeenCalledTimes(2);
+  });
+
+  it('extends a List selection to either end from the same anchor', () => {
+    const entries = ['first', 'middle', 'last'].map(name => createEntry(name));
+    const { navigation, selectedEntries, focusedEntry } = createKeyboardNavigationHarness({
+      entries,
+      columnsFlowDown: true,
+      grouping: () => 'none',
+      initialSelection: entries[1],
+    });
+
+    navigation.navigateBoundary('end', true);
+    expect(selectedEntries.value).toEqual(entries.slice(1));
+    expect(focusedEntry.value).toEqual(entries[2]);
+
+    navigation.navigateBoundary('start', true);
+    expect(selectedEntries.value).toEqual(entries.slice(0, 2));
+    expect(focusedEntry.value).toEqual(entries[0]);
+  });
+
+  it('clears the pending focus request and cancels scroll restoration before revealing a keyboard target', () => {
+    const first = createEntry('first');
+    const pasted = createEntry('pasted');
+    const pendingFocusPath = ref<string | null>(pasted.path);
+    const clearPendingFocusRequest = vi.fn(() => {
+      pendingFocusPath.value = null;
+    });
+    const cancelPendingScrollRestore = vi.fn();
+    const { navigation, scrollToPath, selectedEntries } = createKeyboardNavigationHarness({
+      entries: [first, pasted],
+      columnsFlowDown: true,
+      grouping: () => 'none',
+      initialSelection: pasted,
+      clearPendingFocusRequest,
+      cancelPendingScrollRestore,
+    });
+
+    navigation.navigateBoundary('start');
+    expect(selectedEntries.value).toEqual([first]);
+    expect(pendingFocusPath.value).toBeNull();
+    expect(clearPendingFocusRequest).toHaveBeenCalledBefore(scrollToPath);
+    expect(cancelPendingScrollRestore).toHaveBeenCalledBefore(scrollToPath);
+
+    navigation.navigateUp();
+    expect(clearPendingFocusRequest).toHaveBeenCalledOnce();
+    expect(cancelPendingScrollRestore).toHaveBeenCalledOnce();
+  });
+
+  it('lets pane switching cancel pending navigation before making its own selection', () => {
+    const clearPendingFocusRequest = vi.fn();
+    const cancelPendingScrollRestore = vi.fn();
+    const { navigation, selectEntry, scrollToPath } = createKeyboardNavigationHarness({
+      entries: [createEntry('first')],
+      clearPendingFocusRequest,
+      cancelPendingScrollRestore,
+    });
+
+    navigation.cancelPendingNavigation();
+
+    expect(clearPendingFocusRequest).toHaveBeenCalledOnce();
+    expect(cancelPendingScrollRestore).toHaveBeenCalledOnce();
+    expect(selectEntry).not.toHaveBeenCalled();
+    expect(scrollToPath).not.toHaveBeenCalled();
   });
 
   it('swaps the left and right arrows in a right-to-left grid', () => {

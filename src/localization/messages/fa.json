@@ -794,6 +794,8 @@
     "moveCurrentDirectoryToTrash": "انتقال فهرست فعلی به سطل زباله",
     "deleteCurrentDirectoryFromDrive": "حذف فهرست فعلی از درایو",
     "toggleCommandPalette": "Open / close command palette",
+    "navigateFirst": "انتخاب اولین مورد",
+    "navigateLast": "انتخاب آخرین مورد",
     "undo": "واگرد آخرین عملیات فایل",
     "redo": "انجام دوباره آخرین عملیات واگردشده"
   },

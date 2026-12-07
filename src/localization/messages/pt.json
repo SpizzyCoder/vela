@@ -799,6 +799,8 @@
     "moveCurrentDirectoryToTrash": "Mover diretório atual para a lixeira",
     "deleteCurrentDirectoryFromDrive": "Excluir diretório atual da unidade",
     "toggleCommandPalette": "Open / close command palette",
+    "navigateFirst": "Selecionar o primeiro item",
+    "navigateLast": "Selecionar o último item",
     "undo": "Desfazer a última operação de arquivos",
     "redo": "Refazer a última operação desfeita"
   },

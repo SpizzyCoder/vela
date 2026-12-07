@@ -832,6 +832,8 @@
     "deleteSelectedItemsFromDrive": "ड्राइव से हटाएँ",
     "moveCurrentDirectoryToTrash": "वर्तमान डायरेक्टरी को ट्रैश में ले जाएं",
     "deleteCurrentDirectoryFromDrive": "वर्तमान डायरेक्टरी को ड्राइव से हटाएँ",
+    "navigateFirst": "पहला आइटम चुनें",
+    "navigateLast": "आखिरी आइटम चुनें",
     "undo": "पिछली फ़ाइल कार्रवाई पूर्ववत करें",
     "redo": "पूर्ववत की गई पिछली कार्रवाई फिर से करें"
   },

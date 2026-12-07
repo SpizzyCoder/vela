@@ -832,6 +832,8 @@
     "deleteSelectedItemsFromDrive": "מחק מהכונן",
     "moveCurrentDirectoryToTrash": "העבר את התיקייה הנוכחית לאשפה",
     "deleteCurrentDirectoryFromDrive": "מחק את התיקייה הנוכחית מהכונן",
+    "navigateFirst": "בחירת הפריט הראשון",
+    "navigateLast": "בחירת הפריט האחרון",
     "undo": "בטל את פעולת הקבצים האחרונה",
     "redo": "בצע שוב את הפעולה האחרונה שבוטלה"
   },

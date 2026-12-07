@@ -13,11 +13,16 @@ import { InfusionWrapper } from '@/components/ui/infusion';
 import { ChangelogDialog } from '@/modules/changelog';
 import { useUserSettingsStore } from '@/stores/storage/user-settings';
 import { CommandPalette } from '@/modules/command-palette';
+import { useTextDirection } from '@/composables/use-text-direction';
+import { useListScrollDirectionReset } from '@/modules/navigator/composables/use-list-scroll-direction-reset';
 
 const userSettingsStore = useUserSettingsStore();
 const route = useRoute();
 const navPanePlacement = computed(() => userSettingsStore.userSettings.appearance.layout.navPane);
 const shouldShowNavPane = computed(() => route.name !== 'settings' && navPanePlacement.value !== 'hidden');
+const { isRtl } = useTextDirection();
+
+useListScrollDirectionReset(isRtl);
 </script>
 
 <template>
