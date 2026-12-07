@@ -39,16 +39,10 @@ import {
   LayoutGridIcon,
   RotateCcwIcon,
 } from '@lucide/vue';
-import { useNavigatorFolderSettings } from '@/modules/navigator/composables/use-navigator-folder-settings';
+import { useNavigatorFolderViewOptions } from '@/modules/navigator/composables/use-navigator-folder-view-options';
 import { persistNavigatorOptions } from '@/modules/navigator/utils/persist-navigator-folder-settings';
-import type { NavigatorFolderSettingsPatch } from '@/modules/navigator/utils/resolve-navigator-folder-settings';
 import NavigatorLayoutSortControls from '@/modules/navigator/components/navigator-toolbar-actions/navigator-layout-sort-controls.vue';
-import { isNavigatorGrouping, isNavigatorViewMode } from '@/types/user-settings';
-import { NAVIGATOR_GROUPING_OPTIONS } from '@/modules/navigator/utils/navigator-grouping-options';
-import {
-  getViewModeLayout,
-  NAVIGATOR_VIEW_MODE_OPTIONS,
-} from '@/modules/navigator/components/file-browser/utils/file-browser-view-modes';
+import { getViewModeLayout } from '@/modules/navigator/components/file-browser/utils/file-browser-view-modes';
 import { canonicalizePath } from '@/utils/normalize-path';
 
 const props = defineProps<{
@@ -62,8 +56,13 @@ const { t } = useI18n();
 const {
   applied,
   clearFolderSettings,
+  groupingOptions,
   hasFolderSettings,
-} = useNavigatorFolderSettings(() => props.path);
+  persistFolderPatch,
+  setGrouping,
+  setViewMode,
+  viewModeOptions,
+} = useNavigatorFolderViewOptions(() => props.path);
 const canEditFolder = computed(() => Boolean(canonicalizePath(props.path)));
 
 // When the menu hangs on another element (its own trigger is hidden), focus returns to that element
@@ -76,16 +75,8 @@ function handleCloseAutoFocus(event: Event) {
 
 const viewMode = computed(() => applied.value.viewMode);
 const currentLayout = computed(() => getViewModeLayout(viewMode.value) ?? 'list');
-const viewModeOptions = computed(() => NAVIGATOR_VIEW_MODE_OPTIONS.map(option => ({
-  value: option.value,
-  label: t(option.labelKey),
-})));
 const showHiddenFiles = computed(() => applied.value.showHiddenFiles);
 const grouping = computed(() => applied.value.grouping);
-const groupingOptions = computed(() => NAVIGATOR_GROUPING_OPTIONS.map(option => ({
-  value: option.value,
-  label: t(option.labelKey),
-})));
 const defaultSaved = ref(false);
 const SAVED_CONFIRMATION_MS = 1500;
 let savedConfirmationTimer = 0;
@@ -115,30 +106,6 @@ watch(hasFolderSettings, (hasOverride) => {
 onUnmounted(() => {
   clearSavedConfirmationTimer();
 });
-
-async function persistFolderPatch(patch: NavigatorFolderSettingsPatch) {
-  if (!canonicalizePath(props.path)) {
-    return;
-  }
-
-  await persistNavigatorOptions({ folder: props.path }, patch);
-}
-
-async function handleViewModeChange(value: unknown) {
-  if (!isNavigatorViewMode(value)) {
-    return;
-  }
-
-  await persistFolderPatch({ viewMode: value });
-}
-
-async function handleGroupingChange(value: unknown) {
-  if (!isNavigatorGrouping(value)) {
-    return;
-  }
-
-  await persistFolderPatch({ grouping: value });
-}
 
 async function handleToggleHiddenFiles(checked: boolean) {
   await persistFolderPatch({ showHiddenFiles: checked });
@@ -224,7 +191,7 @@ async function handleUseGlobalSettings() {
               </span>
               <Select
                 :model-value="viewMode"
-                @update:model-value="handleViewModeChange"
+                @update:model-value="setViewMode"
               >
                 <SelectTrigger
                   class="navigator-settings-menu__select"
@@ -275,7 +242,7 @@ async function handleUseGlobalSettings() {
               </span>
               <Select
                 :model-value="grouping"
-                @update:model-value="handleGroupingChange"
+                @update:model-value="setGrouping"
               >
                 <SelectTrigger
                   class="navigator-settings-menu__select"
