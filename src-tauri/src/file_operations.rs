@@ -2947,6 +2947,9 @@ pub struct PathFingerprint {
     pub modified_ms: Option<u64>,
     /// Covers the name, kind, size and time of every entry; 53 bits so JavaScript keeps it exact.
     pub digest: u64,
+    /// Tells an item apart from another one put in its place with the same size and time.
+    /// A move between drives changes it, so it is kept out of the digest. Also 53 bits.
+    pub identity: Option<u64>,
     /// False when part of a folder could not be read; such a fingerprint never counts as unchanged.
     pub complete: bool,
 }
@@ -2966,18 +2969,20 @@ fn entry_digest(relative: &Path, metadata: &fs::Metadata) -> u64 {
     hasher.finish()
 }
 
-/// A file: its identity, size and time. A folder: its identity and its whole tree (names, kinds,
-/// sizes and file times), because editing a file inside does not change the folder's own time. The identity tells a file apart from
-/// another one put in its place with the same size and time.
-fn path_fingerprint(path: &Path) -> Option<PathFingerprint> {
+fn path_identity(path: &Path) -> Option<u64> {
     use std::hash::{Hash, Hasher};
 
+    source_stamp(path).map(|stamp| {
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        stamp.identity.hash(&mut hasher);
+        hasher.finish() & ((1 << 53) - 1)
+    })
+}
+
+/// A file: its identity, size and time. A folder: its identity and its whole tree (names, kinds,
+/// sizes and file times), because editing a file inside does not change the folder's own time.
+fn path_fingerprint(path: &Path) -> Option<PathFingerprint> {
     let metadata = fs::symlink_metadata(path).ok()?;
-    let mut root_hasher = std::collections::hash_map::DefaultHasher::new();
-    entry_digest(Path::new(""), &metadata).hash(&mut root_hasher);
-    source_stamp(path)
-        .map(|stamp| stamp.identity)
-        .hash(&mut root_hasher);
     let mut fingerprint = PathFingerprint {
         is_dir: metadata.is_dir(),
         entries: 0,
@@ -2987,7 +2992,8 @@ fn path_fingerprint(path: &Path) -> Option<PathFingerprint> {
         } else {
             metadata.modified().ok().and_then(system_time_to_unix_ms)
         },
-        digest: root_hasher.finish(),
+        digest: entry_digest(Path::new(""), &metadata),
+        identity: path_identity(path),
         complete: true,
     };
     let mut pending = if metadata.is_dir() {
@@ -3032,6 +3038,20 @@ pub async fn get_path_fingerprints(paths: Vec<String>) -> Vec<Option<PathFingerp
         paths
             .iter()
             .map(|path| path_fingerprint(Path::new(path)))
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
+/// One entry per path: the identity of the item there, or `None` when nothing is there.
+/// Cheaper than a fingerprint, as it does not walk a folder.
+#[tauri::command]
+pub async fn get_path_identities(paths: Vec<String>) -> Vec<Option<u64>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .iter()
+            .map(|path| path_identity(Path::new(path)))
             .collect()
     })
     .await
@@ -4874,5 +4894,41 @@ mod tests {
         fs::rename(&other, &file).unwrap();
 
         assert_ne!(path_fingerprint(&file), Some(before));
+    }
+
+    #[test]
+    fn a_copy_with_the_same_time_differs_only_in_identity() {
+        let temp = tempdir().unwrap();
+        let original = temp.path().join("one").join("a.txt");
+        let copy = temp.path().join("two").join("a.txt");
+        write_file(&original, b"one");
+        write_file(&copy, b"one");
+        let modified = fs::metadata(&original).unwrap().modified().unwrap();
+        File::options()
+            .write(true)
+            .open(&copy)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+
+        let original = path_fingerprint(&original).unwrap();
+        let copy = path_fingerprint(&copy).unwrap();
+
+        assert!(original.identity.is_some());
+        assert_eq!(
+            original.identity,
+            path_identity(&temp.path().join("one").join("a.txt"))
+        );
+        assert_ne!(original.identity, copy.identity);
+        assert_eq!(
+            PathFingerprint {
+                identity: None,
+                ..original
+            },
+            PathFingerprint {
+                identity: None,
+                ..copy
+            }
+        );
     }
 }
