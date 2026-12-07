@@ -60,6 +60,26 @@ import { listenForMainWindowCloseRequests } from '@/utils/main-window-close';
 const APP_LAUNCH_ARGS_EVENT = 'app-launch-args';
 const STARTUP_BACKGROUND_REFRESH_TIMEOUT_MS = 1500;
 const STARTUP_DIR_ENTRY_TIMEOUT_MS = 2000;
+// Session storage outlives the page, also when a crashed web process reloads it
+const MAIN_WINDOW_REVEALED_KEY = 'vela:main-window-revealed';
+
+function readSessionFlag(key: string): boolean {
+  try {
+    return sessionStorage.getItem(key) === '1';
+  }
+  catch {
+    return false;
+  }
+}
+
+function writeSessionFlag(key: string) {
+  try {
+    sessionStorage.setItem(key, '1');
+  }
+  catch {
+    // Without session storage a reload shows the window again
+  }
+}
 
 let markAppInitialized: () => void = () => {};
 
@@ -174,12 +194,6 @@ export function useInit() {
     return launchContext.hadDelegatedShellPaths && launchContext.args.length <= 1;
   }
 
-  function isCurrentNavigationReload(): boolean {
-    const [navigationEntry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-
-    return navigationEntry?.type === 'reload';
-  }
-
   async function revealMainWindow(
     launchContextOverride?: LaunchContext,
     openedLaunchTargets = false,
@@ -191,7 +205,11 @@ export function useInit() {
 
     const currentWindow = getCurrentWindow();
 
-    if (currentWindow.label === 'main') {
+    // A reload after the first reveal keeps the window as it is, also hidden in the tray
+    // after a web process crash. A reload before it still makes the startup decision.
+    const revealedByEarlierLoad = readSessionFlag(MAIN_WINDOW_REVEALED_KEY);
+
+    if (currentWindow.label === 'main' && !revealedByEarlierLoad) {
       const launchContext = launchContextOverride ?? await traceInitStep(
         'revealMainWindow:get_launch_context',
         () => invoke<LaunchContext>('get_launch_context'),
@@ -207,11 +225,10 @@ export function useInit() {
       }
       else {
         await traceInitStep('revealMainWindow:show', () => currentWindow.show());
-
-        if (!isCurrentNavigationReload()) {
-          await traceInitStep('revealMainWindow:setFocus', () => currentWindow.setFocus());
-        }
+        await traceInitStep('revealMainWindow:setFocus', () => currentWindow.setFocus());
       }
+
+      writeSessionFlag(MAIN_WINDOW_REVEALED_KEY);
     }
 
     removeAppSplash();

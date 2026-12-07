@@ -492,10 +492,11 @@ describe('useInit startup restoration', () => {
     );
   });
 
-  it('does not focus the main window after a webview reload', async () => {
-    vi.mocked(performance.getEntriesByType).mockReturnValue([
-      { type: 'reload' } as PerformanceNavigationTiming,
-    ]);
+  it('keeps the main window shown or hidden as it is after a webview reload', async () => {
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => '1',
+      setItem: vi.fn(),
+    });
 
     invokeMock.mockImplementation(async (command: string) => {
       if (command === 'get_launch_context') {
@@ -509,10 +510,37 @@ describe('useInit startup restoration', () => {
     const { init } = useInit();
 
     await completeInit(init);
+    vi.unstubAllGlobals();
 
-    expect(showWindowMock).toHaveBeenCalledTimes(1);
+    expect(showWindowMock).not.toHaveBeenCalled();
+    expect(hideWindowMock).not.toHaveBeenCalled();
     expect(setFocusMock).not.toHaveBeenCalled();
     expect(removeAppSplashMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('still shows the main window after a reload that came before the first reveal', async () => {
+    const setItem = vi.fn();
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => null,
+      setItem,
+    });
+
+    invokeMock.mockImplementation(async (command: string) => {
+      if (command === 'get_launch_context') {
+        return createLaunchContext({});
+      }
+
+      return null;
+    });
+
+    const { useInit } = await import('@/composables/use-init');
+    const { init } = useInit();
+
+    await completeInit(init);
+    vi.unstubAllGlobals();
+
+    expect(showWindowMock).toHaveBeenCalledTimes(1);
+    expect(setItem).toHaveBeenCalledWith('vela:main-window-revealed', '1');
   });
 
   it('passes a timeout when refreshing custom backgrounds during startup', async () => {
