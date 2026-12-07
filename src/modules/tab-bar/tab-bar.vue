@@ -24,7 +24,7 @@ import { useTabDrag } from '@/modules/tab-bar/composables/use-tab-drag';
 import { getScrollLeftToRevealInFadedContainer } from '@/composables/get-scroll-left-to-reveal-in-faded-container';
 import type { Pane } from '@/types/workspaces';
 import { PlusIcon } from '@lucide/vue';
-import { useEventListener } from '@vueuse/core';
+import { useEventListener, useResizeObserver } from '@vueuse/core';
 
 const { t } = useI18n();
 
@@ -69,6 +69,9 @@ watch(
   },
 );
 
+// The active tab also leaves the view when the strip gets narrower or its title gets longer.
+useResizeObserver([scrollContainerRef, scrollContentRef], scrollActiveTabIntoView);
+
 function handleScrollActivity() {
   previewEnabled.value = false;
 
@@ -93,13 +96,20 @@ function onScroll() {
   updateScrollFade();
 }
 
+function isRtl(element: HTMLElement) {
+  return getComputedStyle(element).direction === 'rtl';
+}
+
 function scrollTabBarToEnd() {
   nextTick(() => {
     const container = scrollContainerRef.value;
     if (!container) return;
 
+    const maxScrollLeft = container.scrollWidth - container.clientWidth;
+
+    // In right-to-left languages the end of the strip is on the left, where scrollLeft is negative
     container.scrollTo({
-      left: container.scrollWidth - container.clientWidth,
+      left: isRtl(container) ? -maxScrollLeft : maxScrollLeft,
       behavior: 'smooth',
     });
 
@@ -116,19 +126,22 @@ function scrollActiveTabIntoView() {
       return;
     }
 
+    // In right-to-left languages scrollLeft runs from -max to 0, the helper counts from the left edge
+    const rtlOffset = isRtl(container) ? container.scrollWidth - container.clientWidth : 0;
+    const scrolledFromLeft = container.scrollLeft + rtlOffset;
     const elementOffsetLeft = selectedTab.getBoundingClientRect().left
       - container.getBoundingClientRect().left
-      + container.scrollLeft;
+      + scrolledFromLeft;
 
     container.scrollTo({
       left: getScrollLeftToRevealInFadedContainer({
-        containerScrollLeft: container.scrollLeft,
+        containerScrollLeft: scrolledFromLeft,
         containerClientWidth: container.clientWidth,
         containerScrollWidth: container.scrollWidth,
         elementOffsetLeft,
         elementWidth: selectedTab.offsetWidth,
         fadeWidth,
-      }),
+      }) - rtlOffset,
       behavior: 'instant',
     });
 
