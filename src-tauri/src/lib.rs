@@ -480,6 +480,8 @@ pub fn run() {
             dir_reader::get_nfs_locations,
             #[cfg(target_os = "linux")]
             dir_reader::mount_nfs_location,
+            dir_size::prepare_dir_size,
+            dir_size::cancel_dir_size_request,
             dir_size::get_dir_size,
             dir_size::get_dir_sizes_batch,
             dir_size::get_dir_size_progress,
@@ -541,6 +543,7 @@ pub fn run() {
             system_integration::get_drive_eject_capabilities,
             system_integration::eject_drive,
             system_integration::get_file_properties,
+            system_integration::get_properties_metadata,
             system_integration::set_file_permissions,
             system_integration::set_file_executable,
             #[cfg(target_os = "linux")]
