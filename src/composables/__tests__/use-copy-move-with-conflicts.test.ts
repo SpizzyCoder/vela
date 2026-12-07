@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
     fingerprint: null,
   }))),
   createCreatedItemsEntry: vi.fn((...args: [string[], Promise<unknown>?]) => ({ paths: args[0] })),
+  addToArchive: vi.fn(async () => true),
+  extractArchiveEntries: vi.fn(async () => true),
+  recordMovedPaths: vi.fn(),
 }));
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
@@ -28,16 +31,22 @@ vi.mock('@/components/ui/toaster', () => ({
 }));
 vi.mock('@/modules/gallery/utils/gallery-listing', () => ({ invalidateGalleryListings: vi.fn() }));
 vi.mock('@/stores/runtime/copy-move-jobs', () => ({ useCopyMoveJobsStore: () => ({ startJob: mocks.startJob }) }));
-vi.mock('@/composables/record-moved-paths', () => ({ recordMovedPaths: vi.fn() }));
+vi.mock('@/composables/record-moved-paths', () => ({ recordMovedPaths: mocks.recordMovedPaths }));
 vi.mock('@/composables/file-operation-undo', () => ({
   createCreatedItemsEntry: mocks.createCreatedItemsEntry,
   createMoveEntry: vi.fn(),
   readPathStates: mocks.readPathStates,
   readSourceIdentities: async () => new Map(),
 }));
+vi.mock('@/utils/archive-changes', () => ({
+  addToArchive: mocks.addToArchive,
+  extractArchiveEntries: mocks.extractArchiveEntries,
+}));
 
 import { useCopyMoveWithConflicts } from '@/composables/use-copy-move-with-conflicts';
 import { useUndoHistoryStore } from '@/stores/runtime/undo-history';
+import { rememberArchiveFolder } from '@/utils/archive-browse';
+import type { DirContents } from '@/types/dir-entry';
 
 const copied = {
   from: '/d/a.txt',
@@ -109,5 +118,133 @@ describe('paste into the same folder', () => {
     expect(paths).toEqual(['/d/a (2).txt', '/d/b.txt']);
     expect((await statesAfter as { path: string }[]).map(state => state.path))
       .toEqual(['/d/a (2).txt', '/d/b.txt']);
+  });
+});
+
+describe('copy and move with archives', () => {
+  const entries = ['/d/a.zip/x.txt', '/d/a.zip/y.txt'];
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    rememberArchiveFolder({
+      archive: {
+        root: '/d/a.zip',
+        read_only: null,
+      },
+    } as DirContents);
+    mocks.invoke.mockImplementation(async (command: string, args: { paths?: string[] }) => {
+      if (command === 'paths_are_directories') {
+        return (args.paths ?? []).map(() => false);
+      }
+
+      return command === 'check_extract_conflicts' ? [] : false;
+    });
+  });
+
+  it('adds pasted items to an archive folder', async () => {
+    const outcome = await useCopyMoveWithConflicts().performCopyMoveWithConflicts(['/other/b.txt'], '/d/a.zip/sub', 'copy');
+
+    expect(mocks.addToArchive).toHaveBeenCalledWith('/d/a.zip/sub', ['/other/b.txt']);
+    expect(mocks.startJob).not.toHaveBeenCalled();
+    expect(outcome?.success).toBe(true);
+  });
+
+  it('checks conflicts for entries and extracts them when copied out', async () => {
+    const outcome = await useCopyMoveWithConflicts().performCopyMoveWithConflicts(entries, '/out', 'copy');
+
+    expect(mocks.invoke).toHaveBeenCalledWith('check_extract_conflicts', {
+      archivePath: '',
+      destinationDir: '/out',
+      entryPaths: entries,
+    });
+    expect(mocks.extractArchiveEntries).toHaveBeenCalledWith(entries, '/out', undefined, false);
+    expect(outcome?.copiedCount).toBe(2);
+  });
+
+  it('removes cut entries from the archive in the same job', async () => {
+    const outcome = await useCopyMoveWithConflicts().performCopyMoveWithConflicts(entries, '/out', 'move');
+
+    expect(mocks.extractArchiveEntries).toHaveBeenCalledWith(entries, '/out', undefined, true);
+    const movedPaths = [
+      {
+        from: '/d/a.zip/x.txt',
+        to: '/out/x.txt',
+      },
+      {
+        from: '/d/a.zip/y.txt',
+        to: '/out/y.txt',
+      },
+    ];
+    expect(outcome?.movedPaths).toEqual(movedPaths);
+    expect(mocks.recordMovedPaths).toHaveBeenCalledWith(movedPaths);
+  });
+
+  it('records no move for cut entries kept with a new name', async () => {
+    mocks.invoke.mockImplementation(async (command: string, args: { paths?: string[] }) => {
+      if (command === 'paths_are_directories') {
+        return (args.paths ?? []).map(() => false);
+      }
+
+      return [{ destination_path: '/out/x.txt' }];
+    });
+    const copyMove = useCopyMoveWithConflicts();
+    const pending = copyMove.performCopyMoveWithConflicts(entries, '/out', 'move');
+    await vi.waitFor(() => expect(copyMove.conflictDialogState.value.conflicts).toHaveLength(1));
+
+    copyMove.handleConflictResolution({
+      perPathResolutions: [{
+        destination_path: '/out/x.txt',
+        resolution: 'auto-rename',
+      }],
+    });
+    await pending;
+
+    expect(mocks.recordMovedPaths).toHaveBeenCalledWith([{
+      from: '/d/a.zip/y.txt',
+      to: '/out/y.txt',
+    }]);
+  });
+
+  it('keeps cut entries when one conflict was skipped', async () => {
+    mocks.invoke.mockImplementation(async (command: string, args: { paths?: string[] }) => {
+      if (command === 'paths_are_directories') {
+        return (args.paths ?? []).map(() => false);
+      }
+
+      return [{ destination_path: '/out/x.txt' }];
+    });
+    const copyMove = useCopyMoveWithConflicts();
+    const pending = copyMove.performCopyMoveWithConflicts(entries, '/out', 'move');
+    await vi.waitFor(() => expect(copyMove.conflictDialogState.value.conflicts).toHaveLength(1));
+    const perPathResolutions = [{
+      destination_path: '/out/x.txt',
+      resolution: 'skip' as const,
+    }];
+
+    copyMove.handleConflictResolution({ perPathResolutions });
+    const outcome = await pending;
+
+    expect(mocks.extractArchiveEntries).toHaveBeenCalledWith(entries, '/out', perPathResolutions, false);
+    expect(outcome?.movedPaths).toEqual([]);
+    expect(mocks.recordMovedPaths).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the conflict dialog is cancelled', async () => {
+    mocks.invoke.mockImplementation(async (command: string, args: { paths?: string[] }) => {
+      if (command === 'paths_are_directories') {
+        return (args.paths ?? []).map(() => false);
+      }
+
+      return [{ destination_path: '/out/x.txt' }];
+    });
+    const copyMove = useCopyMoveWithConflicts();
+    const pending = copyMove.performCopyMoveWithConflicts(entries, '/out', 'move');
+    await vi.waitFor(() => expect(copyMove.conflictDialogState.value.conflicts).toHaveLength(1));
+
+    copyMove.handleConflictCancel();
+
+    expect((await pending)?.cancelled).toBe(true);
+    expect(mocks.extractArchiveEntries).not.toHaveBeenCalled();
   });
 });

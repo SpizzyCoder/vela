@@ -19,6 +19,7 @@ import {
 } from '@/utils/file-operation-paths';
 import { getPathLeafName } from '@/utils/normalize-path';
 import { isDriveListVirtualPath } from '@/utils/virtual-locations';
+import { getArchiveReadOnlyReason, isArchiveEntryPath, isArchiveFolderPath } from '@/utils/archive-browse';
 import { isTransientClipboardAccessError } from '@/utils/system-clipboard-errors';
 import {
   formatClipboardSourceAppName,
@@ -531,12 +532,15 @@ export const useClipboardStore = defineStore('clipboard', () => {
     dirSizesStore.invalidate(sourcePaths);
   }
 
+  // Entries inside archives are not on disk, and only Vela's own paste moves them.
   async function areClipboardSourcePathsMissing(sourcePaths: string[]): Promise<boolean> {
-    if (sourcePaths.length === 0) {
+    const diskPaths = sourcePaths.filter(sourcePath => !isArchiveEntryPath(sourcePath));
+
+    if (diskPaths.length === 0) {
       return false;
     }
 
-    const pathExistsResults = await Promise.all(sourcePaths.map(async (sourcePath) => {
+    const pathExistsResults = await Promise.all(diskPaths.map(async (sourcePath) => {
       try {
         return await invoke<boolean>('path_exists', {
           path: sourcePath,
@@ -806,12 +810,12 @@ export const useClipboardStore = defineStore('clipboard', () => {
    * Checks if paste operation is allowed for the given destination
    */
   function canPasteTo(destinationPath: string): boolean {
-    if (isDriveListVirtualPath(destinationPath)) {
+    if (isDriveListVirtualPath(destinationPath) || getArchiveReadOnlyReason(destinationPath) !== null) {
       return false;
     }
 
     if (hasImageContent.value) {
-      return Boolean(destinationPath);
+      return Boolean(destinationPath) && !isArchiveFolderPath(destinationPath);
     }
 
     if (!hasItems.value || (!isCopyOperation.value && !isMoveOperation.value)) {
@@ -844,7 +848,8 @@ export const useClipboardStore = defineStore('clipboard', () => {
       copiedCount: 0,
     };
 
-    if (isOperationInProgress.value || isDriveListVirtualPath(destinationPath)) {
+    if (isOperationInProgress.value || isDriveListVirtualPath(destinationPath)
+      || getArchiveReadOnlyReason(destinationPath) !== null) {
       return noTransfer;
     }
 

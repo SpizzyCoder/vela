@@ -1255,7 +1255,11 @@
         "pathTooLong": "Arşivde güvenle çıkarılamayacak kadar uzun veya derin bir yol var.",
         "notEnoughSpace": "Bu arşivi çıkarmak için yeterli boş alan yok.",
         "tooLarge": "Arşiv, Vela'nın izin verdiğinden daha fazla veriye açılır.",
-        "encodingError": "Seçilen kodlama ile dosya adları çözülemedi."
+        "encodingError": "Seçilen kodlama ile dosya adları çözülemedi.",
+        "encrypted": "Bu arşiv şifreli. Parolasıyla açmak için Ayıkla'yı kullanın.",
+        "readOnly": "Bu arşiv değiştirilemez.",
+        "moveInexact": "Seçim, arşivden dışarı taşınamayan bağlantılar veya özel dosyalar içeriyor. Öğeler kopyalandı ve arşiv değişmedi.",
+        "renameChain": "Bir arşivin içinde yeni ad, seçilen başka bir öğenin eski adı olamaz. Hiçbir şey yeniden adlandırılmadı."
       },
       "optionsDialog": {
         "title": "Arşiv çıkarma seçenekleri",
@@ -1275,6 +1279,14 @@
           "european": "Avrupa"
         },
         "extract": "Çıkar"
+      },
+      "updating": "Arşiv güncelleniyor",
+      "copyingOut": "Arşivden kopyalanıyor",
+      "readOnly": {
+        "rar": "Salt okunur: RAR arşivleri değiştirilemez",
+        "nested": "Salt okunur: arşiv içinde arşiv",
+        "encrypted": "Salt okunur: şifreli arşiv",
+        "file": "Salt okunur: arşiv dosyası yazmaya karşı korumalı"
       }
     },
     "kind": "Tip",

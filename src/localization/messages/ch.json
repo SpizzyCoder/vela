@@ -1255,7 +1255,11 @@
         "pathTooLong": "压缩包中有路径过长或层级过深，无法安全解压。",
         "notEnoughSpace": "可用空间不足，无法解压此压缩包。",
         "tooLarge": "压缩包解压后的数据量超出 Vela 允许的上限。",
-        "encodingError": "无法使用所选编码解码文件名。"
+        "encodingError": "无法使用所选编码解码文件名。",
+        "encrypted": "此压缩包已加密。请使用“解压”并输入密码来解压。",
+        "readOnly": "无法更改此压缩包。",
+        "moveInexact": "所选内容包含链接或特殊文件，无法从压缩包中移出。这些项目已被复制，压缩包保持不变。",
+        "renameChain": "在压缩包中，新名称不能是另一个所选项目的旧名称。未重命名任何项目。"
       },
       "optionsDialog": {
         "title": "压缩包解压选项",
@@ -1275,6 +1279,14 @@
           "european": "欧洲"
         },
         "extract": "解压"
+      },
+      "updating": "正在更新压缩包",
+      "copyingOut": "正在从压缩包复制",
+      "readOnly": {
+        "rar": "只读：无法更改 RAR 压缩包",
+        "nested": "只读：压缩包中的压缩包",
+        "encrypted": "只读：加密的压缩包",
+        "file": "只读：压缩包文件受写保护"
       }
     },
     "kind": "类型",

@@ -1255,7 +1255,11 @@
         "pathTooLong": "Tệp nén chứa một đường dẫn quá dài hoặc quá sâu để giải nén an toàn.",
         "notEnoughSpace": "Không đủ dung lượng trống để giải nén tệp này.",
         "tooLarge": "Tệp nén sẽ giải nén ra nhiều dữ liệu hơn mức Vela cho phép.",
-        "encodingError": "Không thể giải mã tên tệp bằng bảng mã đã chọn."
+        "encodingError": "Không thể giải mã tên tệp bằng bảng mã đã chọn.",
+        "encrypted": "Tệp nén này được mã hóa. Dùng Giải nén để mở bằng mật khẩu của nó.",
+        "readOnly": "Không thể thay đổi tệp nén này.",
+        "moveInexact": "Lựa chọn có liên kết hoặc tệp đặc biệt, không thể di chuyển ra khỏi kho lưu trữ. Các mục đã được sao chép và kho lưu trữ không thay đổi.",
+        "renameChain": "Trong tệp nén, tên mới không được trùng với tên cũ của một mục đã chọn khác. Không có gì được đổi tên."
       },
       "optionsDialog": {
         "title": "Tùy chọn giải nén tệp nén",
@@ -1275,6 +1279,14 @@
           "european": "Châu Âu"
         },
         "extract": "Giải nén"
+      },
+      "updating": "Đang cập nhật tệp nén",
+      "copyingOut": "Đang sao chép từ tệp nén",
+      "readOnly": {
+        "rar": "Chỉ đọc: không thể thay đổi tệp nén RAR",
+        "nested": "Chỉ đọc: tệp nén nằm trong tệp nén khác",
+        "encrypted": "Chỉ đọc: tệp nén được mã hóa",
+        "file": "Chỉ đọc: tệp nén được bảo vệ chống ghi"
       }
     },
     "kind": "Loại",

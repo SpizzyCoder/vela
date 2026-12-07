@@ -166,6 +166,11 @@ impl TarPlanner {
             size,
             archive_index,
             link_target,
+            modified: entry
+                .header()
+                .mtime()
+                .ok()
+                .map(|seconds| SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(seconds)),
         }))
     }
 
@@ -183,8 +188,8 @@ impl TarPlanner {
 }
 
 /// Identifies one version of an archive file.
-#[derive(PartialEq)]
-struct PlanKey {
+#[derive(Clone, PartialEq)]
+pub(super) struct PlanKey {
     path: PathBuf,
     length: u64,
     modified: Option<SystemTime>,
@@ -194,7 +199,7 @@ struct PlanKey {
 }
 
 impl PlanKey {
-    fn of(path: &Path) -> Option<Self> {
+    pub(super) fn of(path: &Path) -> Option<Self> {
         let metadata = fs::metadata(path).ok()?;
         Some(Self {
             path: path.to_path_buf(),
@@ -289,10 +294,15 @@ pub fn extract(
         if expected.next() != Some(&entry_plan) {
             return Err(ARCHIVE_CHANGED.to_string());
         }
-        if writer.planned(archive_index).is_none() {
+        let entry_type = entry.header().entry_type();
+        let is_planned = writer.planned(archive_index).is_some();
+        // A hard link that is extracted needs its target's data, even when the target is not.
+        let keeps_data = link_targets.contains(&archive_index)
+            && !entry_type.is_symlink()
+            && !entry_type.is_hard_link();
+        if !is_planned && !keeps_data {
             return Ok(());
         }
-        let entry_type = entry.header().entry_type();
         let mode = entry.header().mode().ok();
 
         if entry_type.is_symlink() {
@@ -314,8 +324,10 @@ pub fn extract(
                 (None, None) => Err("Tar link target is missing".to_string()),
             }
         } else {
-            writer.write(archive_index, entry, mode, false)?;
-            if link_targets.contains(&archive_index) && writer.output_of(archive_index).is_none() {
+            if is_planned {
+                writer.write(archive_index, entry, mode, false)?;
+            }
+            if keeps_data && writer.output_of(archive_index).is_none() {
                 let file = match &mut skipped_targets {
                     Some(file) => file,
                     None => skipped_targets.insert(
@@ -337,6 +349,88 @@ pub fn extract(
     }
 
     writer.commit()
+}
+
+/// Copies every entry that `new_path` keeps into `builder`, under its new path. Hard links
+/// follow their target.
+pub(super) fn copy_into(
+    path: &Path,
+    format: ArchiveFormat,
+    builder: &mut tar::Builder<TarEncoder>,
+    new_path: &super::rewrite::NewPath,
+    sink: &ProgressSink,
+) -> Result<(), String> {
+    for_each_entry(path, format, Some(sink), |_, entry| {
+        let entry_type = entry.header().entry_type();
+        // Hard links are extracted as copies with the same data.
+        let exact = entry_type.is_dir() || entry_type.is_hard_link() || is_regular_file(entry_type);
+        let Some(target_path) = new_path(&entry_path(entry)?, exact)? else {
+            return Ok(());
+        };
+        let mut header = entry.header().clone();
+        let records = kept_pax_records(entry)?;
+        if !records.is_empty() {
+            let mut pax = tar::Header::new_ustar();
+            pax.set_entry_type(tar::EntryType::XHeader);
+            pax.set_path("PaxHeaders/entry")
+                .and_then(|()| {
+                    pax.set_size(records.len() as u64);
+                    pax.set_mode(0o644);
+                    pax.set_cksum();
+                    builder.append(&pax, records.as_slice())
+                })
+                .map_err(|error| read_error(Some(sink), "tar entry", error))?;
+        }
+        let written = if entry_type.is_hard_link() || entry_type.is_symlink() {
+            let mut link = entry
+                .link_name()
+                .map_err(|error| format!("Failed to read tar link: {}", error))?
+                .unwrap_or_default()
+                .into_owned();
+            if entry_type.is_hard_link() {
+                link = new_path(&safe_entry_path(&link)?, true)?
+                    .ok_or("A hard link in the archive points to a removed entry")?;
+            }
+            builder.append_link(&mut header, &target_path, &link)
+        } else {
+            if entry_type.is_gnu_sparse() {
+                // The reader fills in the holes, so the copy is a plain file.
+                header.set_entry_type(tar::EntryType::Regular);
+            }
+            // The real size may sit in a pax record, which is not copied.
+            header.set_size(entry.size());
+            builder.append_data(&mut header, &target_path, entry)
+        };
+        written.map_err(|error| read_error(Some(sink), "tar entry", error))
+    })
+}
+
+/// The pax records of `entry` (extended attributes, ACLs, exact times and the like) without
+/// the path, link target, size and sparse layout, which the copy writes anew.
+fn kept_pax_records(entry: &mut tar::Entry<'_, TarReader<'_>>) -> Result<Vec<u8>, String> {
+    let failed = |error: &dyn std::fmt::Display| format!("Failed to read tar pax records: {}", error);
+    let mut records = Vec::new();
+    let Some(extensions) = entry.pax_extensions().map_err(|error| failed(&error))? else {
+        return Ok(records);
+    };
+    for extension in extensions {
+        let extension = extension.map_err(|error| failed(&error))?;
+        let key = extension.key().map_err(|error| failed(&error))?;
+        if matches!(key, "path" | "linkpath" | "size") || key.starts_with("GNU.sparse.") {
+            continue;
+        }
+        let value = extension.value_bytes();
+        // "<length> <key>=<value>\n", where the length counts its own digits.
+        let body = key.len() + value.len() + 3;
+        let mut length = body + 1;
+        while length != body + length.to_string().len() {
+            length = body + length.to_string().len();
+        }
+        records.extend_from_slice(format!("{} {}=", length, key).as_bytes());
+        records.extend_from_slice(value);
+        records.push(b'\n');
+    }
+    Ok(records)
 }
 
 pub enum TarEncoder {

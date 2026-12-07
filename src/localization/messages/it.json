@@ -1255,7 +1255,11 @@
         "pathTooLong": "L'archivio contiene un percorso troppo lungo o troppo profondo per essere estratto in sicurezza.",
         "notEnoughSpace": "Lo spazio libero non è sufficiente per estrarre questo archivio.",
         "tooLarge": "L'archivio si espanderebbe in più dati di quanti Vela ne consenta.",
-        "encodingError": "Impossibile decodificare i nomi file con la codifica selezionata."
+        "encodingError": "Impossibile decodificare i nomi file con la codifica selezionata.",
+        "encrypted": "Questo archivio è cifrato. Usa Estrai per decomprimerlo con la sua password.",
+        "readOnly": "Questo archivio non può essere modificato.",
+        "moveInexact": "La selezione contiene collegamenti o file speciali, che non si possono spostare fuori da un archivio. Gli elementi sono stati copiati e l'archivio resta invariato.",
+        "renameChain": "All'interno di un archivio, un nuovo nome non può essere il vecchio nome di un altro elemento selezionato. Non è stato rinominato nulla."
       },
       "optionsDialog": {
         "title": "Opzioni di estrazione archivio",
@@ -1275,6 +1279,14 @@
           "european": "Europa"
         },
         "extract": "Estrai"
+      },
+      "updating": "Aggiornamento dell'archivio",
+      "copyingOut": "Copia dall'archivio",
+      "readOnly": {
+        "rar": "Sola lettura: gli archivi RAR non possono essere modificati",
+        "nested": "Sola lettura: archivio dentro un archivio",
+        "encrypted": "Sola lettura: archivio cifrato",
+        "file": "Sola lettura: il file dell'archivio è protetto da scrittura"
       }
     },
     "kind": "Tipo",

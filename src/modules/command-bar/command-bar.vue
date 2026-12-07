@@ -46,6 +46,7 @@ import { useNavigatorSelectionStore } from '@/stores/runtime/navigator-selection
 import { useWorkspacesStore } from '@/stores/storage/workspaces';
 import FileBrowserPaneOptionsMenu from '@/modules/navigator/components/file-browser/file-browser-pane-options-menu.vue';
 import CommandBarSortItems from './command-bar-sort-items.vue';
+import { getArchiveReadOnlyReason } from '@/utils/archive-browse';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -64,7 +65,10 @@ const activePath = computed(() => {
 const isNavigator = computed(() => route.name === 'navigator');
 const selectedEntries = computed(() => navigatorSelectionStore.selectedDirEntries);
 const hasSelection = computed(() => isNavigator.value && selectedEntries.value.length > 0);
-const canPaste = computed(() => isNavigator.value && clipboardStore.hasItems);
+// A read-only archive (RAR, inside another archive, encrypted) cannot be changed.
+const isReadOnlyArchive = computed(() => getArchiveReadOnlyReason(activePath.value) !== null);
+const canChangeSelection = computed(() => hasSelection.value && !isReadOnlyArchive.value);
+const canPaste = computed(() => isNavigator.value && clipboardStore.hasItems && !isReadOnlyArchive.value);
 const canEditFolder = computed(() => isNavigator.value && Boolean(activePath.value));
 
 const clipboardCommands = computed(() => [
@@ -72,7 +76,7 @@ const clipboardCommands = computed(() => [
     id: 'cut',
     icon: ScissorsIcon,
     label: t('vela.commandBar.cut'),
-    enabled: hasSelection.value,
+    enabled: canChangeSelection.value,
   },
   {
     id: 'copy',
@@ -90,13 +94,13 @@ const clipboardCommands = computed(() => [
     id: 'rename',
     icon: TextCursorInputIcon,
     label: t('fileBrowser.actions.rename'),
-    enabled: hasSelection.value,
+    enabled: canChangeSelection.value,
   },
   {
     id: 'delete',
     icon: Trash2Icon,
     label: t('fileBrowser.actions.delete'),
-    enabled: hasSelection.value,
+    enabled: canChangeSelection.value,
   },
 ] as const);
 
@@ -167,7 +171,7 @@ function handleMoreMenuCloseAutoFocus(event: Event) {
     <DropdownMenu>
       <DropdownMenuTrigger
         as-child
-        :disabled="!isNavigator"
+        :disabled="!isNavigator || isReadOnlyArchive"
       >
         <button
           type="button"
