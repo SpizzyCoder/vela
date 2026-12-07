@@ -196,7 +196,8 @@
       "daysAgo": "0 दिन पहले | 1 दिन पहले | {n} दिन पहले | {n} दिन पहले"
     },
     "searchStats": {
-      "foundOnDrives": "{drives} ड्राइव पर {n} आइटम मिले",
+      "foundOnDrives": "{drives} पर {items} मिले",
+      "driveCount": "{count} ड्राइव",
       "searched": "{n} आइटम अनुक्रमित",
       "searchingLevelsDeep": "{n} स्तर गहरा",
       "indexed": "अनुक्रमित {time}",
@@ -543,7 +544,7 @@
       "scanDepth": "स्कैन गहराई",
       "higherDepthScansWillIncrease": "अधिक गहराई वाले स्कैन से स्कैन और खोज समय दोनों बढ़ जाएंगे, लेकिन आपको अधिक गहराई से नेस्टेड निर्देशिकाओं में स्थित फ़ाइलों को ढूंढने की अनुमति मिल जाएगी।",
       "ignoredPaths": "उपेक्षित पथ",
-      "enterPathToAddToIgnored": "उपेक्षित सूची में जोड़ने के लिए पथ दर्ज करें और दबाएँ",
+      "enterPathToAddToIgnored": "उपेक्षित सूची में जोड़ने के लिए पथ दर्ज करें और Enter दबाएँ।",
       "ignoredPathsHelpNodeModules": "कहीं भी node_modules नाम वाले फ़ोल्डर छोड़ता है।",
       "ignoredPathsHelpThumbsDb": "कहीं भी किसी फ़ाइल या फ़ोल्डर नाम को छोड़ता है।",
       "ignoredPathsHelpDownloads": "उस पथ उपसर्ग को छोड़ता है।",
@@ -939,6 +940,7 @@
   "active": "सक्रिय",
   "close": "बंद करें",
   "type": "प्रकार",
+  "mimeType": "MIME प्रकार",
   "image": "छवि",
   "video": "वीडियो",
   "drive": "गाड़ी चलाना",
@@ -1304,7 +1306,7 @@
         "extract": "निकालें"
       }
     },
-    "kind": "श्रेणी",
+    "kind": "प्रकार",
     "links": "लिंक",
     "linkTarget": "लिंक लक्ष्य",
     "linkStatus": "लिंक स्थिति",

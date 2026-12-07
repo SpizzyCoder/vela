@@ -163,7 +163,8 @@
       "daysAgo": "0 天前 | 1 天前 | {n} 天前 | {n} 天前"
     },
     "searchStats": {
-      "foundOnDrives": "在 {drives} 个驱动器上找到 {n} 项",
+      "foundOnDrives": "在 {drives}上找到 {items}",
+      "driveCount": "{count} 个驱动器",
       "searched": "已索引 {n} 个项目",
       "searchingLevelsDeep": "{n} 层深度",
       "indexed": "索引于 {time}",
@@ -510,7 +511,7 @@
       "scanDepth": "扫描深度",
       "higherDepthScansWillIncrease": "更高深度的扫描会增加扫描和搜索时间，但可以让您找到位于更深嵌套目录中的文件。",
       "ignoredPaths": "忽略的路径",
-      "enterPathToAddToIgnored": "输入要添加到忽略列表的路径并按",
+      "enterPathToAddToIgnored": "输入要添加到忽略列表的路径并按 Enter 键。",
       "ignoredPathsHelpNodeModules": "跳过任意位置名为 node_modules 的文件夹。",
       "ignoredPathsHelpThumbsDb": "跳过任意位置的文件或文件夹名称。",
       "ignoredPathsHelpDownloads": "跳过该路径前缀。",
@@ -906,6 +907,7 @@
   "active": "有效",
   "close": "关闭",
   "type": "类型",
+  "mimeType": "MIME 类型",
   "image": "图片",
   "video": "视频",
   "drive": "驱动",
@@ -1270,7 +1272,7 @@
         "extract": "解压"
       }
     },
-    "kind": "类别",
+    "kind": "类型",
     "links": "链接数",
     "linkTarget": "链接目标",
     "linkStatus": "链接状态",

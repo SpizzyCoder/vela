@@ -163,7 +163,8 @@
       "daysAgo": "0 gün önce | 1 gün önce | {n} gün önce | {n} gün önce"
     },
     "searchStats": {
-      "foundOnDrives": "{n} öğe {drives} sürücüde bulundu",
+      "foundOnDrives": "{items} {drives}de bulundu",
+      "driveCount": "{count} sürücü",
       "searched": "{n} öğe indekslendi",
       "searchingLevelsDeep": "{n} seviye derinlikte",
       "indexed": "{time} dizine eklendi",
@@ -510,7 +511,7 @@
       "scanDepth": "Tarama derinliği",
       "higherDepthScansWillIncrease": "Daha derin taramalar, hem tarama hem de arama süresini artıracak, ancak daha derine yerleştirilmiş dizinlerde bulunan dosyaları bulmanızı sağlayacaktır.",
       "ignoredPaths": "Yok sayılan yollar",
-      "enterPathToAddToIgnored": "Yok sayılanlar listesine eklemek için bir yol girin ve basın",
+      "enterPathToAddToIgnored": "Yok sayılanlar listesine eklemek için bir yol girin ve Enter tuşuna basın.",
       "ignoredPathsHelpNodeModules": "Adı node_modules olan klasörleri her yerde atlar.",
       "ignoredPathsHelpThumbsDb": "Bir dosya veya klasör adını her yerde atlar.",
       "ignoredPathsHelpDownloads": "Bu yol önekini atlar.",
@@ -906,6 +907,7 @@
   "active": "Aktif",
   "close": "Kapat",
   "type": "Tip",
+  "mimeType": "MIME türü",
   "image": "Resim",
   "video": "Video",
   "drive": "Sürmek",
@@ -1270,7 +1272,7 @@
         "extract": "Çıkar"
       }
     },
-    "kind": "Tür",
+    "kind": "Tip",
     "links": "Bağlantılar",
     "linkTarget": "Bağlantı hedefi",
     "linkStatus": "Bağlantı durumu",

@@ -163,7 +163,8 @@
       "daysAgo": "0 ngày trước | 1 ngày trước | {n} ngày trước | {n} ngày trước"
     },
     "searchStats": {
-      "foundOnDrives": "Đã tìm thấy {n} mục trên {drives} ổ đĩa",
+      "foundOnDrives": "Đã tìm thấy {items} trên {drives}",
+      "driveCount": "{count} ổ đĩa",
       "searched": "Đã lập chỉ mục {n} mục",
       "searchingLevelsDeep": "{n} cấp sâu",
       "indexed": "Được lập chỉ mục {time}",
@@ -510,7 +511,7 @@
       "scanDepth": "Độ sâu quét",
       "higherDepthScansWillIncrease": "Quét sâu hơn sẽ tăng cả thời gian quét và tìm kiếm, nhưng sẽ cho phép bạn tìm các tệp nằm trong các thư mục được lồng sâu hơn.",
       "ignoredPaths": "Đường dẫn bị bỏ qua",
-      "enterPathToAddToIgnored": "Nhập đường dẫn để thêm vào danh sách bỏ qua và nhấn",
+      "enterPathToAddToIgnored": "Nhập đường dẫn để thêm vào danh sách bỏ qua và nhấn Enter.",
       "ignoredPathsHelpNodeModules": "Bỏ qua các thư mục tên node_modules ở mọi nơi.",
       "ignoredPathsHelpThumbsDb": "Bỏ qua tên tệp hoặc thư mục ở mọi nơi.",
       "ignoredPathsHelpDownloads": "Bỏ qua tiền tố đường dẫn đó.",
@@ -906,6 +907,7 @@
   "active": "Tích cực",
   "close": "Đóng",
   "type": "Loại",
+  "mimeType": "Loại MIME",
   "image": "Hình ảnh",
   "video": "Băng hình",
   "drive": "Ổ đĩa",
@@ -1270,7 +1272,7 @@
         "extract": "Giải nén"
       }
     },
-    "kind": "Hạng mục",
+    "kind": "Loại",
     "links": "Liên kết",
     "linkTarget": "Đích liên kết",
     "linkStatus": "Trạng thái liên kết",

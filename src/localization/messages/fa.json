@@ -158,7 +158,8 @@
       "daysAgo": "0 روز پیش | 1 روز پیش | {n} روز پیش | {n} روز پیش"
     },
     "searchStats": {
-      "foundOnDrives": "{n} مورد در {drives} درایو یافت شد",
+      "foundOnDrives": "{items} در {drives} یافت شد",
+      "driveCount": "{count} درایو",
       "searched": "{n} مورد فهرست‌بندی شده",
       "searchingLevelsDeep": "{n} سطح عمق",
       "indexed": "شاخص‌گذاری شده {time}",
@@ -505,7 +506,7 @@
       "scanDepth": "عمق اسکن",
       "higherDepthScansWillIncrease": "اسکن‌های عمیق‌تر هم زمان اسکن و هم زمان جستجو را افزایش می‌دهد، اما به شما امکان می‌دهد فایل‌هایی را که در دایرکتوری‌های عمیق‌تر تودرتو قرار دارند پیدا کنید.",
       "ignoredPaths": "مسیرهای نادیده گرفته شده",
-      "enterPathToAddToIgnored": "مسیری را برای افزودن به لیست نادیده گرفته شده وارد کنید و فشار دهید",
+      "enterPathToAddToIgnored": "مسیری را برای افزودن به لیست نادیده گرفته شده وارد کنید و Enter را فشار دهید.",
       "ignoredPathsHelpNodeModules": "پوشه‌هایی با نام node_modules را در هرجا رد می‌کند.",
       "ignoredPathsHelpThumbsDb": "نام یک فایل یا پوشه را در هرجا رد می‌کند.",
       "ignoredPathsHelpDownloads": "این پیشوند مسیر را رد می‌کند.",
@@ -901,6 +902,7 @@
   "active": "فعال",
   "close": "بستن",
   "type": "نوع",
+  "mimeType": "نوع MIME",
   "image": "تصویر",
   "video": "ویدئو",
   "drive": "راندن",
@@ -1265,7 +1267,7 @@
         "extract": "استخراج"
       }
     },
-    "kind": "دسته‌بندی",
+    "kind": "نوع",
     "links": "لینک‌ها",
     "linkTarget": "مقصد لینک",
     "linkStatus": "وضعیت لینک",

@@ -196,7 +196,8 @@
       "daysAgo": "0 օր առաջ | 1 օր առաջ | {n} օր առաջ | {n} օր առաջ"
     },
     "searchStats": {
-      "foundOnDrives": "Գտնվել է {n} իր {drives} սկավառակների վրա",
+      "foundOnDrives": "Գտնվել է {items} {drives} վրա",
+      "driveCount": "{count} սկավառակների",
       "searched": "{n} իր ինդեքսավորվել է",
       "searchingLevelsDeep": "{n} խորության մակարդակ",
       "indexed": "Ինդեքսավորված {time}",
@@ -543,7 +544,7 @@
       "scanDepth": "Սկանավորման խորություն",
       "higherDepthScansWillIncrease": "Սկանավորման խորության մեծացումը կերկարացնի որոնման և սկանավորման ժամանակը, բայց կօգնի գտնել ֆայլեր համակարգի ավելի խորը հատվածում։",
       "ignoredPaths": "Անտեսվող ուղիներ",
-      "enterPathToAddToIgnored": "Գրեք ուղին՝ անտեսվածների ցուցակում ավելացնելու համար և սեղմեք",
+      "enterPathToAddToIgnored": "Գրեք ուղին՝ անտեսվածների ցուցակում ավելացնելու համար և սեղմեք Enter։",
       "ignoredPathsHelpNodeModules": "Բաց է թողնում node_modules անունով պանակ ցանկացած տեղ։",
       "ignoredPathsHelpThumbsDb": "Բաց է թողնում ֆայլի կամ պանակի անունը ամեն տեղ։",
       "ignoredPathsHelpDownloads": "Բաց է թողնում այդ ուղու նախածանցը։",
@@ -939,6 +940,7 @@
   "active": "Ակտիվ",
   "close": "Փակել",
   "type": "Տեսակ",
+  "mimeType": "MIME տեսակ",
   "image": "Նկար",
   "video": "Վիդեո",
   "drive": "Սկավառակ",
@@ -1306,7 +1308,7 @@
         "encodingError": "Չհաջողվեց վերծանել ֆայլերի անունները ընտրված կոդավորմամբ։"
       }
     },
-    "kind": "Կատեգորիա",
+    "kind": "Տեսակ",
     "links": "Հղումներ",
     "linkTarget": "Հղման նպատակ",
     "linkStatus": "Հղման կարգավիճակը",

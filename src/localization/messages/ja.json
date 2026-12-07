@@ -163,7 +163,8 @@
       "daysAgo": "0 日前 | 1 日前 | {n} 日前 | {n} 日前"
     },
     "searchStats": {
-      "foundOnDrives": "{n} 個のアイテムが {drives} ドライブで見つかりました",
+      "foundOnDrives": "{items}が {drives}で見つかりました",
+      "driveCount": "{count} ドライブ",
       "searched": "{n} 件のアイテムをインデックス済み",
       "searchingLevelsDeep": "{n} レベルの深さ",
       "indexed": "{time}にインデックス作成",
@@ -510,7 +511,7 @@
       "scanDepth": "スキャン深度",
       "higherDepthScansWillIncrease": "より深いスキャンは、スキャン時間と検索時間の両方を増やしますが、より深くネストされたディレクトリにあるファイルを見つけることができます.",
       "ignoredPaths": "無視されたパス",
-      "enterPathToAddToIgnored": "無視リストに追加するパスを入力して押してください",
+      "enterPathToAddToIgnored": "無視リストに追加するパスを入力して Enter キーを押してください。",
       "ignoredPathsHelpNodeModules": "任意の場所にある node_modules という名前のフォルダーをスキップします。",
       "ignoredPathsHelpThumbsDb": "任意の場所にあるファイル名またはフォルダー名をスキップします。",
       "ignoredPathsHelpDownloads": "そのパス接頭辞をスキップします。",
@@ -906,6 +907,7 @@
   "active": "アクティブ",
   "close": "閉じる",
   "type": "タイプ",
+  "mimeType": "MIME タイプ",
   "image": "画像",
   "video": "ビデオ",
   "drive": "ドライブ",
@@ -1270,7 +1272,7 @@
         "extract": "展開"
       }
     },
-    "kind": "種類",
+    "kind": "タイプ",
     "links": "リンク数",
     "linkTarget": "リンク先",
     "linkStatus": "リンク状態",
