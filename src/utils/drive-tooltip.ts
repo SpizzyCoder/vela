@@ -8,7 +8,7 @@ import type { DriveInfo } from '@/types/drive-info';
 
 type Translate = (key: string, named: Record<string, unknown>) => string;
 
-/** Lines for the drive tooltip: space in use, then file system and mount path. */
+/** Lines for the drive tooltip: space in use, then file system and mount path (the share for Windows shares). */
 export function getDriveTooltipLines(drive: DriveInfo, t: Translate): string[] {
   const lines: string[] = [];
 
@@ -24,8 +24,10 @@ export function getDriveTooltipLines(drive: DriveInfo, t: Translate): string[] {
     }));
   }
 
+  // Windows drive names leave out the server of a share, so the tooltip shows the share as is.
+  const share = drive.device_path.startsWith('\\\\') ? drive.device_path : '';
   const location = drive.is_mounted ? drive.mount_point || drive.path : drive.device_path;
-  lines.push([drive.file_system, getPathDisplayValue(location)].filter(Boolean).join(' · '));
+  lines.push([drive.file_system, share || getPathDisplayValue(location)].filter(Boolean).join(' · '));
 
   return lines;
 }

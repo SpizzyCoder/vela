@@ -48,6 +48,19 @@ describe('getDriveTooltipLines', () => {
     }, t)).toEqual(['/mnt/data']);
   });
 
+  it('shows the share of a Windows network drive instead of its letter', () => {
+    expect(getDriveTooltipLines({
+      ...drive,
+      name: 'H: homes$',
+      path: 'H:/',
+      mount_point: 'H:\\',
+      file_system: 'NTFS',
+      drive_type: 'Network',
+      total_space: 0,
+      device_path: '\\\\vefs001\\homes$',
+    }, t)).toEqual(['NTFS · \\\\vefs001\\homes$']);
+  });
+
   it('shows the device of a drive that is not mounted', () => {
     expect(getDriveTooltipLines({
       ...drive,

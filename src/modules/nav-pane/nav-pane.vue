@@ -118,7 +118,7 @@ function getDriveItem(drive: DriveInfo): NavPaneItem {
     driveMetadata,
     drive,
     path: drive.path,
-    // Windows names already say where the share is, and its file system says little (NTFS)
+    // Windows names leave out the server (the tooltip names the share), and its file system says little (NTFS)
     tag: drive.drive_type === 'Network' && !platform.isWindows ? drive.file_system : undefined,
     meter: drive.drive_type === 'Network'
       ? undefined
