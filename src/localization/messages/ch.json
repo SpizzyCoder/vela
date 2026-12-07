@@ -1484,9 +1484,6 @@
       "network": "网络",
       "trash": "回收站"
     },
-    "placeholder": {
-      "notYet": "暂不可用。"
-    },
     "searchFolder": "搜索 {name}",
     "details": "详细信息",
     "home": {
@@ -1509,6 +1506,33 @@
       "empty": "未找到照片或视频。",
       "itemCount": "{count} 项",
       "sourceLimit": "图库未显示所有项目。"
+    },
+    "trash": {
+      "originalLocation": "原始位置",
+      "dateDeleted": "删除日期",
+      "itemType": "项目类型",
+      "restoreSelected": "还原选定项目",
+      "restoreAll": "还原所有项目",
+      "emptyAction": "清空回收站",
+      "emptyConfirm": "要永久删除当前显示的项目吗？此操作无法撤销。",
+      "empty": "回收站为空。",
+      "readFailed": "无法读取已删除的项目。",
+      "watchFailed": "无法监视已删除项目的变化。",
+      "restoreConflict": "{path} 已有同名项目。",
+      "itemCount": "{count} 项",
+      "windowsName": "回收站",
+      "windowsEmptyAction": "清空回收站",
+      "windowsEmpty": "回收站为空。",
+      "selectedCount": "已选择 {count} 项",
+      "deleteTitle": "永久删除",
+      "deleteFailed": "无法删除所有指定项目",
+      "restoreSummary": "已还原 {done} 项",
+      "deleteSummary": "已删除 {done} 项",
+      "deleteErrors": "失败 {errors} 项",
+      "restoring": "正在还原项目…",
+      "warningCount": "警告（{count} 条）",
+      "restoreConflicts": "冲突 {conflicts} 项",
+      "restoreErrors": "失败 {errors} 项"
     }
   },
   "undoHistory": {

@@ -1484,9 +1484,6 @@
       "network": "ネットワーク",
       "trash": "ごみ箱"
     },
-    "placeholder": {
-      "notYet": "まだ利用できません。"
-    },
     "searchFolder": "{name} を検索",
     "details": "詳細",
     "home": {
@@ -1509,6 +1506,33 @@
       "empty": "写真や動画が見つかりませんでした。",
       "itemCount": "{count} 件",
       "sourceLimit": "ギャラリーのすべての項目は表示されていません。"
+    },
+    "trash": {
+      "originalLocation": "元の場所",
+      "dateDeleted": "削除日時",
+      "itemType": "項目の種類",
+      "restoreSelected": "選択した項目を復元",
+      "restoreAll": "すべての項目を復元",
+      "emptyAction": "ごみ箱を空にする",
+      "emptyConfirm": "現在表示されている項目を完全に削除しますか？この操作は元に戻せません。",
+      "empty": "ごみ箱は空です。",
+      "readFailed": "削除済みの項目を読み込めませんでした。",
+      "watchFailed": "削除済みの項目の変更を監視できませんでした。",
+      "restoreConflict": "{path} にはすでに項目があります。",
+      "itemCount": "{count} 件",
+      "windowsName": "ごみ箱",
+      "windowsEmptyAction": "ごみ箱を空にする",
+      "windowsEmpty": "ごみ箱は空です。",
+      "selectedCount": "{count} 件を選択中",
+      "deleteTitle": "完全に削除",
+      "deleteFailed": "指定された項目をすべて削除できませんでした",
+      "restoreSummary": "復元 {done} 件",
+      "deleteSummary": "削除 {done} 件",
+      "deleteErrors": "失敗 {errors} 件",
+      "restoring": "項目を復元しています…",
+      "warningCount": "警告（{count} 件）",
+      "restoreConflicts": "競合 {conflicts} 件",
+      "restoreErrors": "失敗 {errors} 件"
     }
   },
   "undoHistory": {

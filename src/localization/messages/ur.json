@@ -1484,9 +1484,6 @@
       "network": "نیٹ ورک",
       "trash": "ردی کی ٹوکری"
     },
-    "placeholder": {
-      "notYet": "ابھی دستیاب نہیں۔"
-    },
     "searchFolder": "{name} میں تلاش کریں",
     "details": "تفصیلات",
     "home": {
@@ -1509,6 +1506,33 @@
       "empty": "کوئی تصویر یا ویڈیو نہیں ملی۔",
       "itemCount": "{count} آئٹمز",
       "sourceLimit": "گیلری کے تمام آئٹمز نہیں دکھائے گئے۔"
+    },
+    "trash": {
+      "originalLocation": "اصل مقام",
+      "dateDeleted": "حذف کرنے کی تاریخ",
+      "itemType": "آئٹم کی قسم",
+      "restoreSelected": "منتخب آئٹمز بحال کریں",
+      "restoreAll": "تمام آئٹمز بحال کریں",
+      "emptyAction": "ردی کی ٹوکری خالی کریں",
+      "emptyConfirm": "فی الحال دکھائے گئے آئٹمز مستقل طور پر حذف کریں؟ یہ کارروائی واپس نہیں لی جا سکتی۔",
+      "empty": "ردی کی ٹوکری خالی ہے۔",
+      "readFailed": "حذف شدہ آئٹمز پڑھے نہیں جا سکے۔",
+      "watchFailed": "حذف شدہ آئٹمز میں تبدیلیوں کی نگرانی نہیں ہو سکی۔",
+      "restoreConflict": "{path} پر پہلے سے ایک آئٹم موجود ہے۔",
+      "itemCount": "{count} آئٹمز",
+      "windowsName": "ردی کی ٹوکری",
+      "windowsEmptyAction": "ردی کی ٹوکری خالی کریں",
+      "windowsEmpty": "ردی کی ٹوکری خالی ہے۔",
+      "selectedCount": "{count} آئٹم منتخب ہے | {count} آئٹمز منتخب ہیں",
+      "deleteTitle": "مستقل طور پر حذف کریں",
+      "deleteFailed": "تمام مطلوبہ آئٹمز حذف نہیں ہو سکے",
+      "restoreSummary": "{done} بحال ہوئے",
+      "deleteSummary": "{done} حذف ہوئے",
+      "deleteErrors": "{errors} ناکام",
+      "restoring": "آئٹمز بحال کیے جا رہے ہیں…",
+      "warningCount": "انتباہات ({count})",
+      "restoreConflicts": "{conflicts} میں تصادم",
+      "restoreErrors": "{errors} ناکام"
     }
   },
   "undoHistory": {

@@ -1484,9 +1484,6 @@
       "network": "רשת",
       "trash": "אשפה"
     },
-    "placeholder": {
-      "notYet": "עדיין לא זמין."
-    },
     "searchFolder": "חיפוש ב-{name}",
     "details": "פרטים",
     "home": {
@@ -1509,6 +1506,33 @@
       "empty": "לא נמצאו תמונות או סרטונים.",
       "itemCount": "פריט אחד | {count} פריטים",
       "sourceLimit": "חלק מהפריטים בגלריה אינם מוצגים."
+    },
+    "trash": {
+      "originalLocation": "מיקום מקורי",
+      "dateDeleted": "תאריך מחיקה",
+      "itemType": "סוג פריט",
+      "restoreSelected": "שחזור הפריטים שנבחרו",
+      "restoreAll": "שחזור כל הפריטים",
+      "emptyAction": "ריקון האשפה",
+      "emptyConfirm": "למחוק לצמיתות את הפריטים שמוצגים כעת? לא ניתן לבטל את הפעולה.",
+      "empty": "האשפה ריקה.",
+      "readFailed": "לא ניתן לקרוא את הפריטים שנמחקו.",
+      "watchFailed": "לא ניתן לעקוב אחר שינויים בפריטים שנמחקו.",
+      "restoreConflict": "כבר קיים פריט בנתיב {path}.",
+      "itemCount": "פריט אחד | {count} פריטים",
+      "windowsName": "אשפה",
+      "windowsEmptyAction": "ריקון האשפה",
+      "windowsEmpty": "האשפה ריקה.",
+      "selectedCount": "פריט אחד נבחר | {count} פריטים נבחרו",
+      "deleteTitle": "מחיקה לצמיתות",
+      "deleteFailed": "לא היה אפשר למחוק את כל הפריטים שהתבקשו",
+      "restoreSummary": "שוחזרו {done}",
+      "deleteSummary": "נמחקו {done}",
+      "deleteErrors": "כשלו {errors}",
+      "restoring": "שחזור הפריטים מתבצע…",
+      "warningCount": "אזהרות ({count})",
+      "restoreConflicts": "התנגשויות {conflicts}",
+      "restoreErrors": "כשלו {errors}"
     }
   },
   "undoHistory": {

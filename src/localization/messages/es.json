@@ -1484,9 +1484,6 @@
       "network": "Red",
       "trash": "Papelera"
     },
-    "placeholder": {
-      "notYet": "Aún no disponible."
-    },
     "searchFolder": "Buscar en {name}",
     "details": "Detalles",
     "home": {
@@ -1509,6 +1506,33 @@
       "empty": "No se encontraron fotos ni vídeos.",
       "itemCount": "{count} elemento | {count} elementos",
       "sourceLimit": "No se muestran todos los elementos de la galería."
+    },
+    "trash": {
+      "originalLocation": "Ubicación original",
+      "dateDeleted": "Fecha de eliminación",
+      "itemType": "Tipo de elemento",
+      "restoreSelected": "Restaurar elementos seleccionados",
+      "restoreAll": "Restaurar todos los elementos",
+      "emptyAction": "Vaciar la papelera",
+      "emptyConfirm": "¿Eliminar permanentemente los elementos que se muestran ahora? Esta acción no se puede deshacer.",
+      "empty": "La papelera está vacía.",
+      "readFailed": "No se pudieron leer los elementos eliminados.",
+      "watchFailed": "No se pudieron vigilar los cambios en los elementos eliminados.",
+      "restoreConflict": "Ya existe un elemento en {path}.",
+      "itemCount": "{count} elemento | {count} elementos",
+      "windowsName": "Papelera de reciclaje",
+      "windowsEmptyAction": "Vaciar la papelera de reciclaje",
+      "windowsEmpty": "La papelera de reciclaje está vacía.",
+      "selectedCount": "{count} elemento seleccionado | {count} elementos seleccionados",
+      "deleteTitle": "Eliminar permanentemente",
+      "deleteFailed": "No se pudieron eliminar todos los elementos solicitados",
+      "restoreSummary": "{done} restaurados",
+      "deleteSummary": "{done} eliminados",
+      "deleteErrors": "{errors} fallidos",
+      "restoring": "Restaurando elementos…",
+      "warningCount": "Advertencias ({count})",
+      "restoreConflicts": "{conflicts} con conflictos",
+      "restoreErrors": "{errors} fallidos"
     }
   },
   "undoHistory": {

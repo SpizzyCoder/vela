@@ -1484,9 +1484,6 @@
       "network": "Réseau",
       "trash": "Corbeille"
     },
-    "placeholder": {
-      "notYet": "Pas encore disponible."
-    },
     "searchFolder": "Rechercher dans {name}",
     "details": "Détails",
     "home": {
@@ -1509,6 +1506,33 @@
       "empty": "Aucune photo ni vidéo trouvée.",
       "itemCount": "{count} élément | {count} éléments",
       "sourceLimit": "Certains éléments de la galerie ne sont pas affichés."
+    },
+    "trash": {
+      "originalLocation": "Emplacement d’origine",
+      "dateDeleted": "Date de suppression",
+      "itemType": "Type d’élément",
+      "restoreSelected": "Restaurer les éléments sélectionnés",
+      "restoreAll": "Restaurer tous les éléments",
+      "emptyAction": "Vider la corbeille",
+      "emptyConfirm": "Supprimer définitivement les éléments actuellement affichés ? Cette action est irréversible.",
+      "empty": "La corbeille est vide.",
+      "readFailed": "Impossible de lire les éléments supprimés.",
+      "watchFailed": "Impossible de surveiller les modifications des éléments supprimés.",
+      "restoreConflict": "Un élément existe déjà à l’emplacement {path}.",
+      "itemCount": "{count} élément | {count} éléments",
+      "windowsName": "Corbeille",
+      "windowsEmptyAction": "Vider la corbeille",
+      "windowsEmpty": "La corbeille est vide.",
+      "selectedCount": "{count} élément sélectionné | {count} éléments sélectionnés",
+      "deleteTitle": "Supprimer définitivement",
+      "deleteFailed": "Certains éléments demandés n’ont pas pu être supprimés",
+      "restoreSummary": "{done} rétablis",
+      "deleteSummary": "{done} supprimés",
+      "deleteErrors": "{errors} en échec",
+      "restoring": "Restauration en cours…",
+      "warningCount": "Avertissements ({count})",
+      "restoreConflicts": "{conflicts} en conflit",
+      "restoreErrors": "{errors} en échec"
     }
   },
   "undoHistory": {

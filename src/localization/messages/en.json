@@ -1484,9 +1484,6 @@
       "network": "Network",
       "trash": "Trash"
     },
-    "placeholder": {
-      "notYet": "Not available yet."
-    },
     "searchFolder": "Search {name}",
     "details": "Details",
     "home": {
@@ -1509,6 +1506,33 @@
       "empty": "No photos or videos found.",
       "itemCount": "{count} item | {count} items",
       "sourceLimit": "Not all Gallery items are shown."
+    },
+    "trash": {
+      "originalLocation": "Original location",
+      "dateDeleted": "Date deleted",
+      "itemType": "Item type",
+      "restoreSelected": "Restore selected items",
+      "restoreAll": "Restore all items",
+      "emptyAction": "Empty Trash",
+      "emptyConfirm": "Permanently delete the items currently shown? This cannot be undone.",
+      "empty": "The trash is empty.",
+      "readFailed": "Could not read deleted items.",
+      "watchFailed": "Could not watch for changes to deleted items.",
+      "restoreConflict": "An item already exists at {path}.",
+      "itemCount": "{count} item | {count} items",
+      "windowsName": "Recycle Bin",
+      "windowsEmptyAction": "Empty Recycle Bin",
+      "windowsEmpty": "The Recycle Bin is empty.",
+      "selectedCount": "{count} item selected | {count} items selected",
+      "deleteTitle": "Delete permanently",
+      "deleteFailed": "Could not delete all requested items",
+      "restoreSummary": "{done} restored",
+      "deleteSummary": "{done} deleted",
+      "deleteErrors": "{errors} failed",
+      "restoring": "Restoring items…",
+      "warningCount": "Warnings ({count})",
+      "restoreConflicts": "{conflicts} with conflicts",
+      "restoreErrors": "{errors} failed"
     }
   },
   "undoHistory": {

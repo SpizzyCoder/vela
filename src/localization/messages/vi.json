@@ -1484,9 +1484,6 @@
       "network": "Mạng",
       "trash": "Thùng rác"
     },
-    "placeholder": {
-      "notYet": "Chưa khả dụng."
-    },
     "searchFolder": "Tìm trong {name}",
     "details": "Chi tiết",
     "home": {
@@ -1509,6 +1506,33 @@
       "empty": "Không tìm thấy ảnh hoặc video.",
       "itemCount": "{count} mục",
       "sourceLimit": "Một số mục trong thư viện ảnh chưa được hiển thị."
+    },
+    "trash": {
+      "originalLocation": "Vị trí ban đầu",
+      "dateDeleted": "Ngày xóa",
+      "itemType": "Loại mục",
+      "restoreSelected": "Khôi phục các mục đã chọn",
+      "restoreAll": "Khôi phục tất cả các mục",
+      "emptyAction": "Dọn sạch thùng rác",
+      "emptyConfirm": "Xóa vĩnh viễn các mục đang hiển thị? Không thể hoàn tác thao tác này.",
+      "empty": "Thùng rác trống.",
+      "readFailed": "Không thể đọc các mục đã xóa.",
+      "watchFailed": "Không thể theo dõi thay đổi đối với các mục đã xóa.",
+      "restoreConflict": "Đã có một mục tại {path}.",
+      "itemCount": "{count} mục",
+      "windowsName": "Thùng rác",
+      "windowsEmptyAction": "Dọn sạch thùng rác",
+      "windowsEmpty": "Thùng rác trống.",
+      "selectedCount": "Đã chọn {count} mục",
+      "deleteTitle": "Xóa vĩnh viễn",
+      "deleteFailed": "Không thể xóa tất cả các mục được yêu cầu",
+      "restoreSummary": "Đã khôi phục {done}",
+      "deleteSummary": "Đã xóa {done}",
+      "deleteErrors": "thất bại {errors}",
+      "restoring": "Đang khôi phục các mục…",
+      "warningCount": "Cảnh báo ({count})",
+      "restoreConflicts": "xung đột {conflicts}",
+      "restoreErrors": "thất bại {errors}"
     }
   },
   "undoHistory": {

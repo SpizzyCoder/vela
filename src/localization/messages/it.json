@@ -1484,9 +1484,6 @@
       "network": "Rete",
       "trash": "Cestino"
     },
-    "placeholder": {
-      "notYet": "Non ancora disponibile."
-    },
     "searchFolder": "Cerca in {name}",
     "details": "Dettagli",
     "home": {
@@ -1509,6 +1506,33 @@
       "empty": "Nessuna foto o video trovato.",
       "itemCount": "{count} elemento | {count} elementi",
       "sourceLimit": "Alcuni elementi della galleria non sono visualizzati."
+    },
+    "trash": {
+      "originalLocation": "Posizione originale",
+      "dateDeleted": "Data di eliminazione",
+      "itemType": "Tipo di elemento",
+      "restoreSelected": "Ripristina gli elementi selezionati",
+      "restoreAll": "Ripristina tutti gli elementi",
+      "emptyAction": "Svuota il cestino",
+      "emptyConfirm": "Eliminare definitivamente gli elementi attualmente mostrati? Questa azione non può essere annullata.",
+      "empty": "Il cestino è vuoto.",
+      "readFailed": "Impossibile leggere gli elementi eliminati.",
+      "watchFailed": "Impossibile monitorare le modifiche agli elementi eliminati.",
+      "restoreConflict": "Esiste già un elemento in {path}.",
+      "itemCount": "{count} elemento | {count} elementi",
+      "windowsName": "Cestino",
+      "windowsEmptyAction": "Svuota il cestino",
+      "windowsEmpty": "Il cestino è vuoto.",
+      "selectedCount": "{count} elemento selezionato | {count} elementi selezionati",
+      "deleteTitle": "Elimina definitivamente",
+      "deleteFailed": "Impossibile eliminare tutti gli elementi richiesti",
+      "restoreSummary": "{done} ripristinati",
+      "deleteSummary": "{done} eliminati",
+      "deleteErrors": "{errors} non eliminati",
+      "restoring": "Ripristino degli elementi in corso…",
+      "warningCount": "Avvisi ({count})",
+      "restoreConflicts": "{conflicts} in conflitto",
+      "restoreErrors": "{errors} non ripristinati"
     }
   },
   "undoHistory": {
