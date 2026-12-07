@@ -6,7 +6,7 @@ Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import {
   CommandDialog,
   CommandEmpty,
@@ -22,6 +22,8 @@ import {
   type ShortcutId,
 } from '@/stores/runtime/shortcuts';
 import { useSettingsStore } from '@/stores/runtime/settings';
+import { useLanShareStore } from '@/stores/runtime/lan-share';
+import { useStatusCenterStore } from '@/stores/runtime/status-center';
 import { NAVIGATOR_VIEW_MODES } from '@/types/user-settings';
 import { isDialogOpened, isInputFieldActive } from '@/utils/dom-interaction-state';
 
@@ -105,9 +107,12 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
 ];
 
 const { t } = useI18n();
+const route = useRoute();
 const router = useRouter();
 const shortcutsStore = useShortcutsStore();
 const settingsStore = useSettingsStore();
+const lanShareStore = useLanShareStore();
+const statusCenterStore = useStatusCenterStore();
 const isOpen = ref(false);
 // The command chosen in this opening of the palette, run once after the dialog has closed.
 let pendingCommand: PaletteCommand | null = null;
@@ -159,13 +164,46 @@ function settingsCommands(): PaletteCommand[] {
   ];
 }
 
+// LAN share and the status center open from their toolbar buttons, which exist on the navigator page.
+async function showNavigator() {
+  if (route.name !== 'navigator') {
+    await router.push({ name: 'navigator' });
+  }
+}
+
+function fileToolCommands(): PaletteCommand[] {
+  return [
+    {
+      id: 'navigator.lanShare',
+      title: t('lanShare.toolbarTooltip'),
+      shortcut: '',
+      run: async () => {
+        await showNavigator();
+        lanShareStore.isPopoverOpen = true;
+      },
+    },
+    {
+      id: 'navigator.statusCenter',
+      title: t('statusCenter.title'),
+      shortcut: '',
+      run: async () => {
+        await showNavigator();
+        statusCenterStore.open();
+      },
+    },
+  ];
+}
+
 // Only computed while the palette is open: the list is not rendered when it is closed.
 const groups = computed(() => [
   ...SHORTCUT_GROUPS.map(group => ({
     title: t(group.titleKey),
-    commands: group.ids
-      .filter(id => shortcutsStore.isShortcutAvailable(id))
-      .map(shortcutCommand),
+    commands: [
+      ...group.ids
+        .filter(id => shortcutsStore.isShortcutAvailable(id))
+        .map(shortcutCommand),
+      ...(group.titleKey === 'commandPalette.groups.files' ? fileToolCommands() : []),
+    ],
   })),
   {
     title: t('commandPalette.groups.settings'),
