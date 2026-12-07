@@ -1065,7 +1065,9 @@
     "connectFailed": "{name} konumuna bağlanılamadı",
     "disconnectFailed": "{name} bağlantısı kesilemedi",
     "internalDrive": "Dahili",
-    "open": "Aç"
+    "open": "Aç",
+    "ejectFailed": "{name} çıkarılamadı",
+    "unmountFailed": "{name} bağlantısı kaldırılamadı"
   },
   "terminal": {
     "openInTerminal": "Terminalde aç",
@@ -1598,5 +1600,6 @@
     "problemCount": "{n} sorun | {n} sorun",
     "moreRows": "{n} öğe daha gösterilmiyor | {n} öğe daha gösterilmiyor",
     "notRestored": "Şu öğelerin eski adı geri getirilemedi:\n{paths}"
-  }
+  },
+  "driveBusy": "Sürücü kullanımda. Onu kullanan dosyaları ve programları kapatıp yeniden deneyin"
 }

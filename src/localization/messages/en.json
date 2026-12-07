@@ -1034,6 +1034,7 @@
   "driveNotMounted": "Not mounted",
   "mounting": "Mounting",
   "unmount": "Unmount",
+  "driveBusy": "The drive is in use. Close the files and programs that use it, then try again",
   "disconnect": "Disconnect",
   "mount": "Mount",
   "mountableDevices": "Mount a device",
@@ -1098,6 +1099,8 @@
     "connected": "Connected to {name}",
     "connectFailed": "Could not connect to {name}",
     "disconnectFailed": "Could not disconnect {name}",
+    "ejectFailed": "Could not eject {name}",
+    "unmountFailed": "Could not unmount {name}",
     "internalDrive": "Internal",
     "open": "Open"
   },

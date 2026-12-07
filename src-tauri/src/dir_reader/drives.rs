@@ -15,14 +15,22 @@ use super::drives_platform::{
 use super::drives_platform::{
     append_windows_letter_drives, append_windows_wsl_drives, local_drive_name,
 };
-use super::types::DriveInfo;
+use super::types::{DriveInfo, DriveLists};
 
 pub fn get_system_drives() -> Result<Vec<DriveInfo>, String> {
+    Ok(get_drive_lists()?.mounted)
+}
+
+pub fn get_drive_lists() -> Result<DriveLists, String> {
     let mut drives = Vec::new();
     let mut seen_paths = HashSet::new();
+    #[cfg(target_os = "linux")]
+    let volumes = crate::system_integration::drives::linux::volumes();
+    #[cfg(not(target_os = "linux"))]
+    let unmounted = Vec::new();
 
     #[cfg(target_os = "linux")]
-    append_linux_drives(&mut drives, &mut seen_paths)?;
+    append_linux_drives(&mut drives, &mut seen_paths, &volumes)?;
 
     #[cfg(windows)]
     {
@@ -38,13 +46,34 @@ pub fn get_system_drives() -> Result<Vec<DriveInfo>, String> {
                 &disk.name().to_string_lossy(),
                 mount_point.trim_end_matches('\\'),
             );
-            drives.push(drive_from_disk(disk, name, path, mount_point, None));
+            let can_eject = crate::system_integration::drives::is_ejectable(&mount_point);
+            let volume = crate::system_integration::drives::volume_id(&mount_point);
+            let mut drive = drive_from_disk(disk, name, path, mount_point, volume);
+            drive.can_eject = can_eject;
+            drive.is_removable |= can_eject;
+            drives.push(drive);
         }
         append_windows_wsl_drives(&mut drives, &mut seen_paths);
     }
 
     drives.sort_by(|first, second| first.path.cmp(&second.path));
-    Ok(drives)
+    // A drive mounted while the lists were read shows up once, as mounted.
+    #[cfg(target_os = "linux")]
+    let unmounted = {
+        let mounted: HashSet<_> = drives
+            .iter()
+            .filter_map(|drive| std::fs::canonicalize(&drive.device_path).ok())
+            .collect();
+        volumes
+            .iter()
+            .filter(|volume| !mounted.contains(volume.device()))
+            .filter_map(crate::system_integration::drives::linux::Volume::unmounted_drive)
+            .collect()
+    };
+    Ok(DriveLists {
+        mounted: drives,
+        unmounted,
+    })
 }
 
 fn drive_from_disk(
@@ -79,6 +108,7 @@ fn drive_from_disk(
         can_disconnect: None,
         network_uri: None,
         mount_id,
+        can_eject: false,
     }
 }
 
@@ -94,6 +124,7 @@ fn space_percent(used: u64, total: u64) -> f64 {
 fn append_linux_drives(
     drives: &mut Vec<DriveInfo>,
     seen_paths: &mut HashSet<String>,
+    volumes: &[crate::system_integration::drives::linux::Volume],
 ) -> Result<(), String> {
     use super::mount::{read_linux_mounts, visible_mount_in_table};
     use super::network_shares::linux;
@@ -140,6 +171,7 @@ fn append_linux_drives(
                 ),
                 network_uri,
                 mount_id: unique_id.map(|id| id.to_string()).or(mount_id),
+                can_eject: false,
             }
         } else {
             let Some(disk) = disks.iter_mut().find(|disk| {
@@ -155,6 +187,11 @@ fn append_linux_drives(
             }
             let mut drive = drive_from_disk(disk, name, path.clone(), mount_point, mount_id);
             drive.is_read_only = mount.read_only;
+            let device = std::fs::canonicalize(&mount.source).unwrap_or_default();
+            if let Some(volume) = volumes.iter().find(|volume| volume.device() == device) {
+                drive.is_removable = true;
+                drive.can_eject = volume.can_eject();
+            }
             drive
         };
         if seen_paths.insert(path) {

@@ -1065,7 +1065,9 @@
     "connectFailed": "{name} に接続できませんでした",
     "disconnectFailed": "{name} を切断できませんでした",
     "internalDrive": "内蔵",
-    "open": "開く"
+    "open": "開く",
+    "ejectFailed": "{name} を取り出せませんでした",
+    "unmountFailed": "{name} をアンマウントできませんでした"
   },
   "terminal": {
     "openInTerminal": "ターミナルで開く",
@@ -1598,5 +1600,6 @@
     "problemCount": "{n} 件の問題 | {n} 件の問題",
     "moreRows": "ほか {n} 個の項目は表示されていません | ほか {n} 個の項目は表示されていません",
     "notRestored": "次の項目の元の名前に戻せませんでした:\n{paths}"
-  }
+  },
+  "driveBusy": "ドライブは使用中です。使用しているファイルとプログラムを閉じてから、もう一度お試しください"
 }

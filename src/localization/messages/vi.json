@@ -1065,7 +1065,9 @@
     "connectFailed": "Không thể kết nối tới {name}",
     "disconnectFailed": "Không thể ngắt kết nối {name}",
     "internalDrive": "Bên trong",
-    "open": "Mở"
+    "open": "Mở",
+    "ejectFailed": "Không thể đẩy {name} ra",
+    "unmountFailed": "Không thể gỡ gắn kết {name}"
   },
   "terminal": {
     "openInTerminal": "Mở trong terminal",
@@ -1598,5 +1600,6 @@
     "problemCount": "{n} vấn đề | {n} vấn đề",
     "moreRows": "Còn {n} mục không được hiển thị | Còn {n} mục không được hiển thị",
     "notRestored": "Không thể khôi phục tên cũ của:\n{paths}"
-  }
+  },
+  "driveBusy": "Ổ đĩa đang được sử dụng. Hãy đóng các tệp và chương trình đang dùng nó rồi thử lại"
 }

@@ -1065,7 +1065,9 @@
     "connectFailed": "No se pudo conectar a {name}",
     "disconnectFailed": "No se pudo desconectar {name}",
     "internalDrive": "Interno",
-    "open": "Abrir"
+    "open": "Abrir",
+    "ejectFailed": "No se pudo expulsar {name}",
+    "unmountFailed": "No se pudo desmontar {name}"
   },
   "terminal": {
     "openInTerminal": "Abrir en terminal",
@@ -1598,5 +1600,6 @@
     "problemCount": "{n} problema | {n} problemas",
     "moreRows": "{n} elemento más sin mostrar | {n} elementos más sin mostrar",
     "notRestored": "No se pudo recuperar el nombre anterior de:\n{paths}"
-  }
+  },
+  "driveBusy": "La unidad está en uso. Cierra los archivos y programas que la usan e inténtalo de nuevo"
 }

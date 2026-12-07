@@ -1065,7 +1065,9 @@
     "connectFailed": "Impossible de se connecter à {name}",
     "disconnectFailed": "Impossible de déconnecter {name}",
     "internalDrive": "Interne",
-    "open": "Ouvrir"
+    "open": "Ouvrir",
+    "ejectFailed": "Impossible d’éjecter {name}",
+    "unmountFailed": "Impossible de démonter {name}"
   },
   "terminal": {
     "openInTerminal": "Ouvrir dans le terminal",
@@ -1598,5 +1600,6 @@
     "problemCount": "{n} problème | {n} problèmes",
     "moreRows": "{n} autre élément non affiché | {n} autres éléments non affichés",
     "notRestored": "Impossible de rétablir l’ancien nom de :\n{paths}"
-  }
+  },
+  "driveBusy": "Le lecteur est en cours d’utilisation. Fermez les fichiers et programmes qui l’utilisent, puis réessayez"
 }

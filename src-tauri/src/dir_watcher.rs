@@ -3,7 +3,7 @@
 // Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
 use crate::utils::normalize_path;
-use notify::{event::ModifyKind, Config, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use notify::{event::ModifyKind, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -24,7 +24,55 @@ const VOLUME_CHECK_INTERVAL: Duration = Duration::from_secs(2);
 
 enum WatcherMessage {
     Event(notify::Event),
+    /// Closes the folder handle, so its drive can be ejected, and answers once it is closed.
+    Suspend(Sender<()>),
+    /// Opens the folder handle again after [`WatcherMessage::Suspend`] and refreshes the folder.
+    Resume,
     Stop,
+}
+
+/// Tells when the backend has closed a folder handle. Only Windows closes it later.
+#[cfg(windows)]
+type HandleClosed = Receiver<notify::windows::MetaEvent>;
+#[cfg(not(windows))]
+type HandleClosed = ();
+
+fn new_watcher(
+    handler: impl notify::EventHandler,
+) -> notify::Result<(RecommendedWatcher, HandleClosed)> {
+    #[cfg(windows)]
+    {
+        let (closed_sender, closed) = std::sync::mpsc::channel();
+        let watcher = notify::ReadDirectoryChangesWatcher::create(
+            Arc::new(Mutex::new(handler)),
+            closed_sender,
+        )?;
+        Ok((watcher, closed))
+    }
+    #[cfg(not(windows))]
+    {
+        let config = notify::Config::default().with_poll_interval(Duration::from_secs(1));
+        Ok((RecommendedWatcher::new(handler, config)?, ()))
+    }
+}
+
+fn close_watch(watcher: &mut RecommendedWatcher, path: &Path, closed: &HandleClosed) {
+    #[cfg(windows)]
+    while closed.try_recv().is_ok() {}
+    let _ = watcher.unwatch(path);
+    #[cfg(windows)]
+    {
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while let Ok(event) =
+            closed.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+        {
+            if matches!(event, notify::windows::MetaEvent::SingleWatchComplete) {
+                break;
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = closed;
 }
 
 type WatchRegistration = watch::Receiver<Option<Result<(), String>>>;
@@ -237,7 +285,7 @@ fn run_watcher_loop(
     app_handle: AppHandle,
     watched_path: String,
     watcher_id: u64,
-    mut watcher: RecommendedWatcher,
+    (mut watcher, closed): (RecommendedWatcher, HandleClosed),
     mut volume_monitor: VolumeMonitor,
     messages: Receiver<WatcherMessage>,
     cancelled: Arc<AtomicBool>,
@@ -245,21 +293,32 @@ fn run_watcher_loop(
     let debounce_duration = Duration::from_millis(300);
     let mut last_emit_time: Option<Instant> = None;
     let mut pending_emit_at: Option<Instant> = None;
+    let mut watching = true;
+    let mut suspended = false;
+    let mut resumed = false;
 
     while !cancelled.load(Ordering::Acquire) {
-        if Instant::now() >= volume_monitor.next_check() && volume_monitor.check_changed() {
-            let _ = watcher.unwatch(&volume_monitor.path);
-
-            if volume_monitor.is_available() {
-                if let Err(error) = watcher.watch(&volume_monitor.path, RecursiveMode::NonRecursive)
-                {
-                    log::warn!("Failed to watch {} again: {}", watched_path, error);
+        if resumed || Instant::now() >= volume_monitor.next_check() {
+            let changed = volume_monitor.check_changed();
+            if (changed || resumed) && !suspended {
+                if watching {
+                    let _ = watcher.unwatch(&volume_monitor.path);
                 }
+
+                watching = volume_monitor.is_available()
+                    && watcher
+                        .watch(&volume_monitor.path, RecursiveMode::NonRecursive)
+                        .inspect_err(|error| {
+                            log::warn!("Failed to watch {} again: {}", watched_path, error)
+                        })
+                        .is_ok();
             }
 
-            emit_dir_change(&app_handle, &watched_path, watcher_id, String::new(), "change");
-            last_emit_time = Some(Instant::now());
-            pending_emit_at = None;
+            if changed || std::mem::take(&mut resumed) {
+                emit_dir_change(&app_handle, &watched_path, watcher_id, String::new(), "change");
+                last_emit_time = Some(Instant::now());
+                pending_emit_at = None;
+            }
         }
 
         let volume_deadline = volume_monitor.next_check();
@@ -304,6 +363,17 @@ fn run_watcher_loop(
                     pending_emit_at = None;
                 }
             }
+            Ok(WatcherMessage::Suspend(done)) => {
+                if watching {
+                    close_watch(&mut watcher, &volume_monitor.path, &closed);
+                    watching = false;
+                }
+                suspended = true;
+                let _ = done.send(());
+            }
+            Ok(WatcherMessage::Resume) => {
+                resumed = std::mem::take(&mut suspended);
+            }
             Ok(WatcherMessage::Stop) => break,
             Err(RecvTimeoutError::Disconnected) => {
                 dir_watcher_diag!(
@@ -325,6 +395,57 @@ fn run_watcher_loop(
         "[dir-watcher-diag] watcher thread exited path={}",
         watched_path,
     );
+}
+
+/// Sends a message to the watchers of folders under `roots` and returns how many got it.
+fn send_to_watchers_under(
+    watchers: &HashMap<String, WatcherHandle>,
+    roots: &[String],
+    message: impl Fn() -> WatcherMessage,
+) -> usize {
+    watchers
+        .iter()
+        .filter(|(path, _)| {
+            roots
+                .iter()
+                .any(|root| crate::drive_removal::is_under(path, root))
+        })
+        .filter(|(_, handle)| handle.messages.send(message()).is_ok())
+        .count()
+}
+
+fn send_to_active_watchers_under(roots: &[String], message: impl Fn() -> WatcherMessage) -> usize {
+    ACTIVE_WATCHERS.lock().map_or(0, |watchers| {
+        send_to_watchers_under(&watchers, roots, message)
+    })
+}
+
+struct ResumeWatchers<'a>(&'a [String]);
+
+impl Drop for ResumeWatchers<'_> {
+    fn drop(&mut self) {
+        send_to_active_watchers_under(self.0, || WatcherMessage::Resume);
+    }
+}
+
+/// Runs `run` while the watchers of folders under `roots` keep no handle open there.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn without_watchers_under<T>(roots: &[String], run: impl FnOnce() -> T) -> T {
+    let (done, closed) = std::sync::mpsc::channel();
+    let suspended = send_to_active_watchers_under(roots, || WatcherMessage::Suspend(done.clone()));
+    drop(done);
+    let _resume = ResumeWatchers(roots);
+    // A busy watcher may answer late; the caller retries a busy drive anyway.
+    let deadline = Instant::now() + Duration::from_secs(2);
+    for _ in 0..suspended {
+        if closed
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .is_err()
+        {
+            break;
+        }
+    }
+    run()
 }
 
 #[tauri::command]
@@ -373,16 +494,14 @@ pub async fn watch_directory(app: AppHandle, path: String) -> Result<(), String>
                 return Err(format!("Path is not a directory: {}", path));
             }
 
-            let mut watcher = RecommendedWatcher::new(
-                move |result: Result<notify::Event, notify::Error>| {
-                    if let Ok(event) = result {
-                        let _ = messages.send(WatcherMessage::Event(event));
-                    }
-                },
-                Config::default().with_poll_interval(Duration::from_secs(1)),
-            )
+            let mut watcher = new_watcher(move |result: Result<notify::Event, notify::Error>| {
+                if let Ok(event) = result {
+                    let _ = messages.send(WatcherMessage::Event(event));
+                }
+            })
             .map_err(|err| format!("Failed to create watcher for {}: {}", path, err))?;
             watcher
+                .0
                 .watch(&watch_path, RecursiveMode::NonRecursive)
                 .map_err(|err| format!("Failed to watch {}: {}", path, err))?;
             let volume_monitor = VolumeMonitor::new(watch_path);
@@ -452,6 +571,26 @@ pub fn get_watched_directories() -> Result<Vec<String>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_watchers_on_the_ejected_drive_are_suspended() {
+        let mut watchers = HashMap::new();
+        let mut receivers = Vec::new();
+        for path in ["D:/", "D:/photos", "E:/", "/data", "/media/stick/music"] {
+            let (send, receive) = std::sync::mpsc::channel();
+            insert_watcher(&mut watchers, path, send, None);
+            receivers.push(receive);
+        }
+
+        let roots = ["D:/".to_string(), "/media/stick".to_string()];
+        assert_eq!(send_to_watchers_under(&watchers, &roots, || WatcherMessage::Resume), 3);
+
+        let reached: Vec<bool> = receivers
+            .iter()
+            .map(|receive| matches!(receive.try_recv(), Ok(WatcherMessage::Resume)))
+            .collect();
+        assert_eq!(reached, [true, true, false, false, true]);
+    }
 
     #[test]
     fn a_shared_watcher_keeps_running_until_every_viewer_releases_it() {

@@ -1065,7 +1065,9 @@
     "connectFailed": "Impossibile connettersi a {name}",
     "disconnectFailed": "Impossibile disconnettere {name}",
     "internalDrive": "Interno",
-    "open": "Apri"
+    "open": "Apri",
+    "ejectFailed": "Impossibile espellere {name}",
+    "unmountFailed": "Impossibile smontare {name}"
   },
   "terminal": {
     "openInTerminal": "Apri nel terminale",
@@ -1598,5 +1600,6 @@
     "problemCount": "{n} problema | {n} problemi",
     "moreRows": "{n} altro elemento non mostrato | altri {n} elementi non mostrati",
     "notRestored": "Impossibile ripristinare il nome precedente di:\n{paths}"
-  }
+  },
+  "driveBusy": "L’unità è in uso. Chiudi i file e i programmi che la usano, poi riprova"
 }
