@@ -13,6 +13,7 @@ import {
   presetPalette,
   resolveUserTokens,
   safeMode,
+  rememberWindowBackground,
   setWindowBackgroundClear,
 } from '@/modules/appearance';
 
@@ -42,6 +43,8 @@ export function useTheme(
   const currentTheme = ref<'light' | 'dark'>('dark');
   const isDark = computed(() => currentTheme.value === 'dark');
   let hasAppliedTheme = false;
+  // The colour is remembered only once the stored settings are applied, else a default would be written first
+  let isRemembering = false;
   let appliedTheme: Theme | null = null;
 
   function getSystemPreference(): 'light' | 'dark' {
@@ -70,6 +73,10 @@ export function useTheme(
       },
     );
     void setWindowBackgroundClear(appearance.transparency > 0);
+
+    if (isRemembering) {
+      rememberWindowBackground(appearance.transparency > 0);
+    }
   }
 
   // Look changes (a slider drag fires many) are applied at most once per frame. A theme transition
@@ -237,6 +244,14 @@ export function useTheme(
     appliedTheme = theme;
   }
 
+  /** The stored settings are loaded: apply them once, and from here on remember the page colour. */
+  function applyStoredTheme() {
+    isRemembering = true;
+    applyTheme(themeSettingRef.value);
+    hasAppliedTheme = true;
+    appliedTheme = themeSettingRef.value;
+  }
+
   function toggleTheme() {
     return setTheme(currentTheme.value === 'dark' ? 'light' : 'dark');
   }
@@ -277,5 +292,6 @@ export function useTheme(
     currentTheme,
     toggleTheme,
     setTheme,
+    applyStoredTheme,
   };
 }

@@ -316,7 +316,7 @@ export const useUserSettingsStore = defineStore('userSettings', () => {
 
   const themeSettingRef = computed(() => userSettings.value.theme);
   const normalizedThemeSelection = computed(() => normalizeThemeSelection(userSettings.value.theme));
-  const { setTheme } = useTheme(
+  const { applyStoredTheme } = useTheme(
     themeSettingRef,
     themeTransitionOrigin,
     themeTransitionsEnabled,
@@ -550,7 +550,7 @@ export const useUserSettingsStore = defineStore('userSettings', () => {
   }
 
   function initTheme() {
-    setTheme(userSettings.value.theme);
+    applyStoredTheme();
   }
 
   function setThemeTransitionOrigin(origin: ThemeTransitionOrigin | null) {

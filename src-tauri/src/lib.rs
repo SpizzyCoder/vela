@@ -379,6 +379,8 @@ pub fn run() {
     app_dirs::prepare_isolated_environment();
     let mut context = tauri::generate_context!();
     app_dirs::apply_portable_mode(&mut context);
+    #[cfg(windows)]
+    main_window_state::apply_startup_background(&mut context);
     #[cfg(target_os = "linux")]
     for window in &mut context.config_mut().app.windows {
         if window.label == "main" {
@@ -430,6 +432,7 @@ pub fn run() {
             configure_webview_hide_pdf_more_settings,
             get_launch_context,
             is_safe_mode,
+            main_window_state::set_startup_background,
             startup_storage_bootstrap::get_startup_storage_bootstrap,
             default_file_manager::default_file_manager_available,
             file_dialog::file_dialog_integration_status,
@@ -688,6 +691,8 @@ fn setup_handler(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>>
         #[cfg(target_os = "linux")]
         file_drop::gtk::setup(&main_window);
         main_window_state::restore_main_window_state(&main_window);
+        #[cfg(windows)]
+        main_window_state::apply_startup_webview_background(&main_window);
 
         if !should_hide_main_window_on_startup {
             let _ = main_window.show();
