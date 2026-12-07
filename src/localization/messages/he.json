@@ -3,8 +3,8 @@
     "name": "Vela",
     "copyright": "Copyright © 2021 - present Aleksey Hoffman. All rights reserved.",
     "basedOn": "מבוסס על {project} מאת Aleksey Hoffman.",
-    "legalNotices": "Legal notices",
-    "license": "Licensed under GNU GPLv3 or later, without any warranty."
+    "legalNotices": "הודעות משפטיות",
+    "license": "מורשה תחת GNU GPLv3 ואילך, ללא כל אחריות."
   },
   "units": {
     "px": "px"
@@ -1447,7 +1447,17 @@
     "accessibleDialogTitle": "לוח הפקודות",
     "accessibleDialogDescription": "הקלד כדי לסנן פקודות, ולאחר מכן בחר אחת מהרשימה.",
     "searchPlaceholder": "הקלד פקודה או חפש...",
-    "noResults": "לא נמצאו פקודות."
+    "noResults": "לא נמצאו פקודות.",
+    "settingsPage": "הגדרות: {page}",
+    "groups": {
+      "navigation": "ניווט",
+      "files": "קבצים",
+      "view": "תצוגה",
+      "panes": "חלוניות",
+      "tabs": "כרטיסיות",
+      "search": "חיפוש",
+      "settings": "הגדרות"
+    }
   },
   "lanShare": {
     "serverActive": "השיתוף ברשת המקומית פעיל",

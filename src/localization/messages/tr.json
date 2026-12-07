@@ -3,8 +3,8 @@
     "name": "Vela",
     "copyright": "Copyright © 2021 - present Aleksey Hoffman. All rights reserved.",
     "basedOn": "Aleksey Hoffman'ın {project} uygulamasını temel alır.",
-    "legalNotices": "Legal notices",
-    "license": "Licensed under GNU GPLv3 or later, without any warranty."
+    "legalNotices": "Yasal bildirimler",
+    "license": "GNU GPLv3 veya sonrası ile lisanslanmıştır, hiçbir garanti olmadan."
   },
   "units": {
     "px": "px"
@@ -1413,7 +1413,17 @@
     "accessibleDialogTitle": "Komut paleti",
     "accessibleDialogDescription": "Filtrelemek için yazın ve listeden bir komut seçin.",
     "searchPlaceholder": "Bir komut yazın veya arayın...",
-    "noResults": "Komut bulunamadı."
+    "noResults": "Komut bulunamadı.",
+    "settingsPage": "Ayarlar: {page}",
+    "groups": {
+      "navigation": "Gezinme",
+      "files": "Dosyalar",
+      "view": "Görünüm",
+      "panes": "Bölmeler",
+      "tabs": "Sekmeler",
+      "search": "Arama",
+      "settings": "Ayarlar"
+    }
   },
   "statusCenter": {
     "title": "Durum merkezi",

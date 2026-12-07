@@ -3,8 +3,8 @@
     "name": "Vela",
     "copyright": "Copyright © 2021 - present Aleksey Hoffman. All rights reserved.",
     "basedOn": "Temelji na {project} avtorja Aleksey Hoffman.",
-    "legalNotices": "Legal notices",
-    "license": "Licensed under GNU GPLv3 or later, without any warranty."
+    "legalNotices": "Pravna obvestila",
+    "license": "Licencirano pod GNU GPLv3 ali novejšo, brez kakršnega koli jamstva."
   },
   "units": {
     "px": "px"
@@ -1447,7 +1447,17 @@
     "accessibleDialogTitle": "Ukazna paleta",
     "accessibleDialogDescription": "Tipkajte za filter in izberite ukaz s seznama.",
     "searchPlaceholder": "Vnesite ukaz ali iščite...",
-    "noResults": "Ni najdenih ukazov."
+    "noResults": "Ni najdenih ukazov.",
+    "settingsPage": "Nastavitve: {page}",
+    "groups": {
+      "navigation": "Navigacija",
+      "files": "Datoteke",
+      "view": "Pogled",
+      "panes": "Podokna",
+      "tabs": "Zavihki",
+      "search": "Iskanje",
+      "settings": "Nastavitve"
+    }
   },
   "lanShare": {
     "serverActive": "Deljenje prek omrežja je aktivno",

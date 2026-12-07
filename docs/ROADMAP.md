@@ -56,7 +56,8 @@ app with a screenshot (Linux; Windows where it applies).
 | Context menu in Windows order (empty space with View, Sort by, Group by, Refresh) | done | Linux (isolated X11), Windows VM |
 | Home page (quick access, recent, favourites, banner) | review | Linux (isolated X11) |
 | Gallery page, live updates for changes in each source's top folder (subfolders need Refresh) | done | Linux (isolated X11), Windows VM |
-| Quick View, global search, tags, command palette | wip | Linux (isolated X11): Quick View for image, PDF and text with Left/Right, global search indexes and finds a new file, tags add and filter on the Dashboard, palette opens and runs a command. Open: the video frame stays black in the headless test (the player gets the right size), check on a real desktop; the palette has only 3 commands. [Screenshots](design/screens/) `quickview-*`, `global-search-found`, `tags-*`, `command-palette` |
+| Quick View, global search, tags | wip | Linux (isolated X11): Quick View for image, PDF and text with Left/Right, global search indexes and finds a new file (the horizontal scrollbar no longer covers the path of the last result), tags add and filter on the Dashboard. Video stays black only in the headless test: GStreamer decodes the file, but Xvfb has no GPU (DRI3) for WebKit's video drawing; check on a real desktop. [Screenshots](design/screens/) `quickview-*`, `global-search-found`, `tags-*` |
+| Command palette with the main commands and their keys | done | Linux (isolated X11): opens on every page, runs page switch and view mode commands, `command-palette` |
 
 ## M4 File operations
 

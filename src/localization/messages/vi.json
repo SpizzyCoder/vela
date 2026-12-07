@@ -3,8 +3,8 @@
     "name": "Vela",
     "copyright": "Copyright © 2021 - present Aleksey Hoffman. All rights reserved.",
     "basedOn": "Dựa trên {project} của Aleksey Hoffman.",
-    "legalNotices": "Legal notices",
-    "license": "Licensed under GNU GPLv3 or later, without any warranty."
+    "legalNotices": "Thông báo pháp lý",
+    "license": "Được cấp phép theo GNU GPLv3 trở lên, không có bất kỳ bảo đảm nào."
   },
   "units": {
     "px": "px"
@@ -1413,7 +1413,17 @@
     "accessibleDialogTitle": "Bảng lệnh",
     "accessibleDialogDescription": "Gõ để lọc, rồi chọn một lệnh trong danh sách.",
     "searchPlaceholder": "Nhập lệnh hoặc tìm kiếm...",
-    "noResults": "Không tìm thấy lệnh."
+    "noResults": "Không tìm thấy lệnh.",
+    "settingsPage": "Cài đặt: {page}",
+    "groups": {
+      "navigation": "Điều hướng",
+      "files": "Tệp",
+      "view": "Xem",
+      "panes": "Ngăn",
+      "tabs": "Thẻ",
+      "search": "Tìm kiếm",
+      "settings": "Cài đặt"
+    }
   },
   "statusCenter": {
     "title": "Trung tâm trạng thái",
