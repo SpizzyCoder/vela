@@ -1277,7 +1277,8 @@
       "createLink": "Ustvari povezavo",
       "open": "Odpri",
       "openInNewPane": "Odpri v novem podoknu",
-      "copyAsPath": "Kopiraj kot pot"
+      "copyAsPath": "Kopiraj kot pot",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "Simbolična povezava",

@@ -1279,7 +1279,8 @@
       "removeFromFavorites": "Հեռացնել սիրվածներից",
       "open": "Բացել",
       "openInNewPane": "Բացել նոր վահանակում",
-      "copyAsPath": "Պատճենել որպես ուղի"
+      "copyAsPath": "Պատճենել որպես ուղի",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "Սիմվոլիկ հղում",

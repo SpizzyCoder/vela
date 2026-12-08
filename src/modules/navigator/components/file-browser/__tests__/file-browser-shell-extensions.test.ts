@@ -5,14 +5,21 @@
 // @vitest-environment jsdom
 
 import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  beforeEach, describe, expect, it, vi,
+} from 'vitest';
 import FileBrowserShellExtensions from '../file-browser-shell-extensions.vue';
+import { clearShellMenuCache } from '../utils/shell-menu';
 import type { DirEntry } from '@/types/dir-entry';
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 
-const entry = { path: 'C:\\photo.jpg' } as DirEntry;
+const entry = {
+  path: 'C:\\photo.jpg',
+  ext: 'jpg',
+} as DirEntry;
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -30,6 +37,7 @@ function renderSection() {
     props: { selectedEntries: [entry] },
     global: {
       stubs: {
+        ContextMenuLabel: { template: '<label><slot /></label>' },
         DotLoader: { template: '<i class="loader" />' },
         ContextMenuSeparator: { template: '<hr>' },
         ContextMenuSub: { template: '<div class="sub"><slot /></div>' },
@@ -42,6 +50,11 @@ function renderSection() {
 }
 
 describe('shell extensions section', () => {
+  beforeEach(() => {
+    clearShellMenuCache();
+    invoke.mockReset();
+  });
+
   it('shows a loader at once, then the extensions with submenus kept in the room below', async () => {
     const legacy = deferred<unknown>();
     invoke.mockImplementation((command: string) => command === 'get_shell_context_menu'
@@ -84,12 +97,82 @@ describe('shell extensions section', () => {
     await flushPromises();
 
     expect(section.find('.loader').exists()).toBe(false);
-    expect(section.findAll('hr')).toHaveLength(2);
+    expect(section.findAll('hr')).toHaveLength(1);
     // the list scrolls in the room that was left below the loader, so the menu stays put
     expect(section.find('.shell-extensions__list').attributes('style')).toContain('max-height: 300px');
     expect(section.find('.sub').text()).toContain('7-Zip');
     expect(section.find('.sub-content').text()).toBe('Add to archive');
     expect(section.text()).toContain('Scan with Defender');
+  });
+
+  it('puts apps with an icon into the strip and runs them by name', async () => {
+    invoke.mockImplementation((command: string) => Promise.resolve(command === 'get_shell_context_menu'
+      ? {
+          success: true,
+          items: [{
+            id: 3,
+            name: 'Edit with Notepad++',
+            verb: 'notepad',
+            icon: 'data:image/png;base64,AA',
+            children: null,
+          }],
+          error: null,
+        }
+      : {
+          success: true,
+          items: [],
+          error: null,
+        }));
+
+    const section = renderSection();
+    await flushPromises();
+
+    const stripItem = section.find('.shell-extensions__strip button');
+    expect(stripItem.attributes('title')).toBe('Edit with Notepad++');
+    await stripItem.trigger('select');
+    expect(invoke).toHaveBeenLastCalledWith('invoke_shell_context_menu_item', {
+      filePath: 'C:\\photo.jpg',
+      commandId: 3,
+      commandVerb: 'notepad',
+      commandName: 'Edit with Notepad++',
+    });
+  });
+
+  it('shows the menu of another file of the same type at once', async () => {
+    invoke.mockResolvedValue({
+      success: true,
+      items: [{
+        id: 5,
+        name: 'Scan with Defender',
+        verb: null,
+        icon: null,
+        children: null,
+      }],
+      error: null,
+    });
+    renderSection();
+    await flushPromises();
+
+    invoke.mockReturnValue(new Promise(() => {}));
+    const otherPhoto = mount(FileBrowserShellExtensions, {
+      props: {
+        selectedEntries: [{
+          path: 'C:\\other.jpg',
+          ext: 'jpg',
+        } as DirEntry],
+      },
+      global: {
+        stubs: {
+          ContextMenuLabel: true,
+          DotLoader: { template: '<i class="loader" />' },
+          ContextMenuItem: { template: '<button type="button"><slot /></button>' },
+        },
+      },
+    });
+
+    await flushPromises();
+    expect(otherPhoto.find('.loader').exists()).toBe(false);
+    expect(otherPhoto.text()).toContain('Scan with Defender');
   });
 
   it('leaves no trace when nothing loads', async () => {

@@ -1238,7 +1238,8 @@
       "createLink": "ایجاد پیوند",
       "open": "باز کردن",
       "openInNewPane": "باز کردن در پنل جدید",
-      "copyAsPath": "کپی به‌عنوان مسیر"
+      "copyAsPath": "کپی به‌عنوان مسیر",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "پیوند نمادین",

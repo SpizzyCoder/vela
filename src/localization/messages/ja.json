@@ -1243,7 +1243,8 @@
       "createLink": "リンクを作成",
       "open": "開く",
       "openInNewPane": "新しいペインで開く",
-      "copyAsPath": "パスとしてコピー"
+      "copyAsPath": "パスとしてコピー",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "シンボリックリンク",

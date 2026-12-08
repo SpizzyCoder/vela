@@ -1277,7 +1277,8 @@
       "createLink": "लिंक बनाएं",
       "open": "खोलें",
       "openInNewPane": "नए फलक में खोलें",
-      "copyAsPath": "पथ के रूप में कॉपी करें"
+      "copyAsPath": "पथ के रूप में कॉपी करें",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "प्रतीकात्मक लिंक",

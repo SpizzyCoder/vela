@@ -1243,7 +1243,8 @@
       "createLink": "Crea collegamento",
       "open": "Apri",
       "openInNewPane": "Apri in un nuovo riquadro",
-      "copyAsPath": "Copia come percorso"
+      "copyAsPath": "Copia come percorso",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "Collegamento simbolico",
