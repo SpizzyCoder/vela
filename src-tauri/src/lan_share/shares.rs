@@ -210,12 +210,14 @@ async fn dispatch_to_share(state: &DispatchState, mut request: Request) -> (Resp
         // Every try passes the gate one after another; a wrong one holds it for a second. So
         // parallel guesses run at one per second, and a right guess behind them waits too.
         let gate = wrong_password_gate.lock().await;
-        // Read again: the password may have changed or been removed while this try waited.
-        let expected = share
-            .options
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .password_hash;
+        // Read again: the options may have changed while this try waited.
+        let (https_only, expected) = {
+            let options = share.options.read().unwrap_or_else(PoisonError::into_inner);
+            (options.https_only, options.password_hash)
+        };
+        if https_only && !state.is_https {
+            return (not_found(), false);
+        }
         if let Some(expected) = expected {
             if !has_password(request.headers(), &expected) {
                 tokio::time::sleep(WRONG_PASSWORD_DELAY).await;
@@ -493,6 +495,27 @@ mod tests {
         let (_, status) = tokio::join!(wrong, old_password);
 
         assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_try_that_waited_on_http_respects_a_new_https_only() {
+        let fixture = fixture();
+        with_options(&fixture, "fotos", |options| {
+            options.password_hash = Some(password_hash("geheim"));
+        });
+        let wrong = get_with(&fixture.router, "/fotos/files/a.txt", Some("falsch"));
+        let right = async {
+            tokio::task::yield_now().await;
+            let response = get_with(&fixture.router, "/fotos/files/a.txt", Some("geheim"));
+            tokio::pin!(response);
+            assert!(futures_util::poll!(&mut response).is_pending());
+            with_options(&fixture, "fotos", |options| options.https_only = true);
+            response.await.status()
+        };
+
+        let (_, status) = tokio::join!(wrong, right);
+
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
