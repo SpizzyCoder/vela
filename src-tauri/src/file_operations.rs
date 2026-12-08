@@ -1796,7 +1796,7 @@ async fn run_blocking_operation(
 ) -> FileOperationResult {
     tauri::async_runtime::spawn_blocking(work)
         .await
-        .unwrap_or_else(|error| rename_failed(error.to_string()))
+        .unwrap_or_else(|error| operation_failed(error.to_string()))
 }
 
 #[tauri::command]
@@ -2169,7 +2169,7 @@ fn rename_rejected(error: String) -> FileOperationResult {
     }
 }
 
-fn rename_failed(error: String) -> FileOperationResult {
+fn operation_failed(error: String) -> FileOperationResult {
     FileOperationResult {
         success: false,
         error: Some(error),
@@ -2622,7 +2622,7 @@ fn finish_case_only_rename(
     match rename_through_temporary(current, dest, restore_path) {
         Ok(()) => rename_succeeded(),
         Err(failure) => {
-            let mut result = rename_failed(failure.message);
+            let mut result = operation_failed(failure.message);
 
             if let Some(stranded) = failure.stranded_at {
                 result.moved_paths.push(MovedPathPair {
@@ -2651,7 +2651,7 @@ fn rename_case_only(source: &Path, dest: &Path, new_name: &str) -> FileOperation
     let direct_succeeded = fs::rename(source, dest).is_ok();
     let current = if direct_succeeded { dest } else { source };
     let Some(parent) = current.parent() else {
-        return rename_failed("Cannot determine parent directory".to_string());
+        return operation_failed("Cannot determine parent directory".to_string());
     };
     let observed = observe_directory_name(parent, new_name_os);
 
@@ -2672,7 +2672,7 @@ fn rename_without_conflict(source: &Path, dest: &Path, new_name: &str) -> FileOp
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             rename_name_already_exists(new_name)
         }
-        Err(error) => rename_failed(error.to_string()),
+        Err(error) => operation_failed(error.to_string()),
     }
 }
 

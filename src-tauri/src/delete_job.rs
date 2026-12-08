@@ -164,6 +164,7 @@ async fn throttle_progress<T>(progress_rx: &mut UnboundedReceiver<T>, mut emit: 
             return;
         };
         if Instant::now() >= next_emit {
+            pending = None;
             emit(progress);
             next_emit = Instant::now() + PROGRESS_INTERVAL;
         } else {
@@ -285,14 +286,7 @@ pub async fn start_delete_job(
     use_trash: bool,
     job_id: String,
 ) -> Result<(), String> {
-    let paths = tokio::task::spawn_blocking(move || minimize_delete_paths(paths))
-        .await
-        .map_err(|error| format!("Delete task failed: {error}"))?;
-    if paths.is_empty() {
-        return Err("No paths to delete".to_string());
-    }
-
-    let job_paths = crate::drive_removal::JobPaths::register(paths.iter().map(String::as_str))?;
+    // Registered before the first await, so a cancel while the paths are prepared is kept.
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut guard = DELETE_JOBS
@@ -300,6 +294,32 @@ pub async fn start_delete_job(
             .map_err(|_| "Delete job registry lock failed".to_string())?;
         guard.insert(job_id.clone(), cancel.clone());
     }
+    let unregister = || {
+        if let Ok(mut guard) = DELETE_JOBS.lock() {
+            guard.remove(&job_id);
+        }
+    };
+
+    let paths = match tokio::task::spawn_blocking(move || minimize_delete_paths(paths)).await {
+        Ok(paths) if !paths.is_empty() => paths,
+        Ok(_) => {
+            unregister();
+            return Err("No paths to delete".to_string());
+        }
+        Err(error) => {
+            unregister();
+            return Err(format!("Delete task failed: {error}"));
+        }
+    };
+
+    let job_paths = match crate::drive_removal::JobPaths::register(paths.iter().map(String::as_str))
+    {
+        Ok(job_paths) => job_paths,
+        Err(error) => {
+            unregister();
+            return Err(error);
+        }
+    };
 
     let (progress_tx, mut progress_rx) =
         tokio::sync::mpsc::unbounded_channel::<(u32, String, Option<u64>, Option<u64>)>();

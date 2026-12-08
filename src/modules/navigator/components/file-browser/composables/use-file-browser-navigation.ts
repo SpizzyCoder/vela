@@ -535,7 +535,8 @@ export function useFileBrowserNavigation(
    * signalled this folder, the watch on the signal has already started a newer read, so no second one starts.
    */
   async function silentRefresh(directorySignalBefore?: readonly string[] | null): Promise<void> {
-    const requestGeneration = ++silentRefreshGeneration;
+    // Counts only refreshes that read: a skipped one must not drop the result of a running read.
+    let requestGeneration = silentRefreshGeneration;
     const startingReadGeneration = readGeneration;
     const startingRenameEpoch = workspacesStore.pathRenameEpoch;
     const refreshPath = currentPath.value;
@@ -575,6 +576,7 @@ export function useFileBrowserNavigation(
       return;
     }
 
+    requestGeneration = ++silentRefreshGeneration;
     isRefreshing.value = true;
 
     try {
