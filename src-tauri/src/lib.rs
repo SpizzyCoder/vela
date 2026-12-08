@@ -59,6 +59,8 @@ mod windows_installation;
 #[cfg(windows)]
 mod windows_notifications;
 #[cfg(windows)]
+mod webview_memory;
+#[cfg(windows)]
 mod windows_print_view_webview;
 
 use serde::Serialize;
@@ -71,6 +73,50 @@ const AUXILIARY_WINDOW_RELEASE_EVENT: &str = "auxiliary-window:release";
 const PRINT_VIEW_NATIVE_CLOSE_REQUESTED_EVENT: &str = "print-view:native-close-requested";
 #[cfg(windows)]
 pub(crate) const MAIN_WINDOW_CLOSE_REQUESTED_EVENT: &str = "main-window:close-requested";
+
+/// All WebView2 webviews share one browser process and must be created with the same arguments.
+/// They are set once, on the main window in `tauri.conf.json`. `--disable-gpu-rasterization`
+/// rasterizes on the CPU: the GPU process grew by about 200 MB after the Gallery and kept it,
+/// while scrolling stays as smooth. WebKitGTK ignores them.
+/// The first two are wry's defaults (`webview2/mod.rs`); compare them after a wry update.
+pub(crate) fn webview_browser_args<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<String> {
+    app.config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .and_then(|window| window.additional_browser_args.clone())
+}
+
+/// Quick View and Print are built from their `tauri.conf.json` entries with the arguments of the
+/// main window; the JavaScript window API cannot pass browser arguments.
+#[tauri::command]
+async fn create_auxiliary_window(
+    app: tauri::AppHandle,
+    label: String,
+    generation: u32,
+) -> Result<(), String> {
+    let mut config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| {
+            window.label == label && (label == "quick-view" || label == "print-view")
+        })
+        .cloned()
+        .ok_or_else(|| format!("Unknown auxiliary window: {label}"))?;
+    if let tauri::WebviewUrl::App(path) = &config.url {
+        config.url = tauri::WebviewUrl::App(
+            format!("{}?aux-generation={generation}", path.display()).into(),
+        );
+    }
+    config.additional_browser_args = webview_browser_args(&app);
+    tauri::WebviewWindowBuilder::from_config(&app, &config)
+        .and_then(|builder| builder.build())
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
 
 fn handle_auxiliary_window_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
     let label = window.label();
@@ -445,6 +491,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_dirs::get_app_dirs,
             configure_webview_hide_pdf_more_settings,
+            create_auxiliary_window,
             get_launch_context,
             is_safe_mode,
             main_window_state::set_startup_background,
@@ -612,6 +659,8 @@ pub fn run() {
         .on_page_load(|webview, payload| {
             #[cfg(target_os = "linux")]
             webview_recovery::watch(webview);
+            #[cfg(windows)]
+            webview_memory::watch(webview);
             #[cfg(any(target_os = "linux", windows))]
             if payload.event() == tauri::webview::PageLoadEvent::Started {
                 system_integration::start_trash_document(webview.window().label());

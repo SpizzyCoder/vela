@@ -24,7 +24,8 @@
         "transparent": true,
         "shadow": true,
         "visible": false,
-        "backgroundColor": "#000000"
+        "backgroundColor": "#000000",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-gpu-rasterization"
       },
       {
         "label": "quick-view",

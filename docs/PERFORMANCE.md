@@ -66,6 +66,22 @@ The details pane slides in 150 ms instead of 400 ms; it reacts in under 20 ms.
 From process start to the running page takes about 600 ms. That is the start
 of GTK, WebKit and the graphics driver, before any Vela code runs.
 
+## Memory on Windows
+
+Private memory of all Vela and WebView2 processes, 2 panes with 45 tabs, 2560 x 1392 window,
+Quick View and the file dialog loaded hidden.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Idle | 602 MB | 611 MB |
+| After the Gallery (145 images) | 841 MB | 715 MB |
+| Hidden in the tray | 771 MB | 597 MB |
+| Scrolling `C:\Windows\System32`, average / p95 frame | 17.7 / 34.8 ms | 17.5 / 34.7 ms |
+
+The JavaScript heap stays at 20 to 32 MB and does not grow when moving between
+folders. The rest is Chromium: tiles, image caches and the GPU process. Each
+loaded hidden window still costs about 60 MB for its renderer.
+
 ## What changed
 
 - The file list filters, sorts and hides entries in separate steps, so typing in

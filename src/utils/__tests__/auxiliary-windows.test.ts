@@ -19,7 +19,7 @@ const isVisibleMock = vi.fn();
 const emitMock = vi.fn();
 const emitToMock = vi.fn();
 const listenMock = vi.fn();
-const webviewWindowOnceMock = vi.fn();
+const createAuxiliaryWindowMock = vi.fn();
 const getCurrentWebviewWindowMock = vi.fn();
 
 const performanceSettings = {
@@ -47,35 +47,22 @@ vi.mock('@tauri-apps/api/event', () => ({
   listen: (...args: unknown[]) => listenMock(...args),
 }));
 
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: async (command: string, args: {
+    label: string;
+    generation: number;
+  }) => {
+    if (command !== 'create_auxiliary_window') {
+      return undefined;
+    }
+
+    createAuxiliaryWindowMock(args.label);
+    queueMicrotask(() => readyEventHandler?.({ payload: { generation: args.generation } }));
+  },
+}));
+
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
   getCurrentWebviewWindow: () => getCurrentWebviewWindowMock(),
-  WebviewWindow: class {
-    label: string;
-
-    constructor(label: string, options?: { url?: string }) {
-      this.label = label;
-      queueMicrotask(() => {
-        webviewWindowOnceMock(label);
-        const url = options?.url ?? '';
-        const generationMatch = url.match(/aux-generation=(\d+)/);
-        const generation = generationMatch
-          ? Number.parseInt(generationMatch[1], 10)
-          : 1;
-
-        readyEventHandler?.({
-          payload: {
-            generation,
-          },
-        });
-      });
-    }
-
-    once(eventName: string, handler: () => void) {
-      if (eventName === 'tauri://created') {
-        queueMicrotask(handler);
-      }
-    }
-  },
 }));
 
 function createQuickViewWindowStub() {
@@ -102,7 +89,7 @@ describe('auxiliary-windows', () => {
     emitMock.mockReset();
     emitToMock.mockReset();
     listenMock.mockReset();
-    webviewWindowOnceMock.mockReset();
+    createAuxiliaryWindowMock.mockReset();
     getCurrentWebviewWindowMock.mockReset();
     closeMock.mockResolvedValue(undefined);
     destroyMock.mockResolvedValue(undefined);
@@ -197,7 +184,7 @@ describe('auxiliary-windows', () => {
 
     expect(window?.label).toBe('quick-view');
     expect(destroyMock).not.toHaveBeenCalled();
-    expect(webviewWindowOnceMock).not.toHaveBeenCalled();
+    expect(createAuxiliaryWindowMock).not.toHaveBeenCalled();
   });
 
   it('serializes rapid release and acquire operations', async () => {
@@ -222,7 +209,7 @@ describe('auxiliary-windows', () => {
     vi.useRealTimers();
 
     expect(destroyMock).toHaveBeenCalledTimes(1);
-    expect(webviewWindowOnceMock).toHaveBeenCalledWith('quick-view');
+    expect(createAuxiliaryWindowMock).toHaveBeenCalledWith('quick-view');
   });
 
   it('drops queued open work when a newer release is requested', async () => {
