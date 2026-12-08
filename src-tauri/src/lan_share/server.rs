@@ -335,6 +335,15 @@ pub async fn start_lan_share(
         None => SharedOptions::default(),
     };
     let router = build_share_router(path, &share_mode, hub_paths, Arc::clone(&options))?;
+    if share_mode != "ftp" {
+        // Only FTP shows the upload switch; leaving FTP turns upload off, so it does not come
+        // back unseen with the next switch to FTP.
+        let mut options = options.write().unwrap_or_else(PoisonError::into_inner);
+        if options.allow_upload {
+            options.allow_upload = false;
+            std::mem::take(&mut options.upload_stop).cancel();
+        }
+    }
     if server_lock.is_none() {
         *server_lock = Some(start_server(&host_name).await?);
     }
@@ -687,6 +696,27 @@ mod tests {
             "a mode switch keeps the link"
         );
         assert!(switched.has_password, "a mode switch keeps the options");
+        assert!(switched.allow_upload, "FTP keeps upload");
+        let streamed = start_lan_share(
+            file_a.to_string_lossy().to_string(),
+            "stream".into(),
+            None,
+            "explorer".into(),
+            Some(again.id.clone()),
+        )
+        .await
+        .unwrap();
+        assert!(!streamed.allow_upload, "leaving FTP turns upload off");
+        let switched = start_lan_share(
+            dir.path().to_string_lossy().to_string(),
+            "ftp".into(),
+            None,
+            "explorer".into(),
+            Some(again.id.clone()),
+        )
+        .await
+        .unwrap();
+        assert!(!switched.allow_upload);
         assert_eq!(
             status(port_and_path(&switched.address).1 + "api/list")
                 .await

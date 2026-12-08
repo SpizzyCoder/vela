@@ -59,12 +59,14 @@ pub(super) fn resolve_sub_path(
 ) -> Result<PathBuf, StatusCode> {
     let resolved = match requested {
         Some(sub) if !sub.is_empty() => {
-            // Checked before any file access: on Windows a `\\\\server\\x` path would already
+            // Checked before any file access: on Windows a `\\server\x` path would already
             // open a network connection.
             let is_relative = Path::new(sub)
                 .components()
                 .all(|component| !matches!(component, Component::Prefix(_) | Component::RootDir));
-            if !is_relative {
+            // `file.txt:stream` names a hidden data stream of the file on Windows.
+            let names_a_stream = cfg!(windows) && sub.contains(':');
+            if !is_relative || names_a_stream {
                 return Err(StatusCode::BAD_REQUEST);
             }
             base.join(sub)
@@ -394,7 +396,12 @@ mod tests {
         assert!(resolve("../x").is_err());
         assert_eq!(resolve("/etc/passwd"), Err(StatusCode::BAD_REQUEST));
         #[cfg(windows)]
-        for path in [r"\\server\share\x", r"C:\x", "C:x"] {
+        for path in [
+            r"\\server\share\x",
+            r"C:\x",
+            "C:x",
+            "100%25.txt:Zone.Identifier",
+        ] {
             assert_eq!(resolve(path), Err(StatusCode::BAD_REQUEST), "{path}");
         }
     }

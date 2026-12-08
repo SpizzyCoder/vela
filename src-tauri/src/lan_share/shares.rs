@@ -3,7 +3,7 @@
 // Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::PoisonError;
+use std::sync::{Arc, PoisonError};
 
 use axum::body::Body;
 use axum::extract::{Request, State};
@@ -90,14 +90,16 @@ fn unauthorized(name: &str) -> Response {
 /// A browser sends `Origin` with every upload; one from another site is refused, so a page
 /// elsewhere cannot upload with the password the browser remembers. The own address is the
 /// HTTP/2 authority or the `Host` header.
-fn is_same_origin(request: &Request) -> bool {
+fn is_same_origin(request: &Request, is_https: bool) -> bool {
     let Some(origin) = request.headers().get(header::ORIGIN) else {
         return true;
     };
+    let scheme = if is_https { "https" } else { "http" };
     let origin_host = origin
         .to_str()
         .ok()
         .and_then(|origin| origin.split_once("://"))
+        .filter(|(origin_scheme, _)| *origin_scheme == scheme)
         .map(|(_, host)| host);
     let own_host = request
         .uri()
@@ -151,46 +153,73 @@ fn not_found() -> Response {
     (StatusCode::NOT_FOUND, "Not found").into_response()
 }
 
-async fn dispatch(State(state): State<DispatchState>, mut request: Request) -> Response {
+async fn dispatch(State(state): State<DispatchState>, request: Request) -> Response {
+    let (mut response, is_protected) = dispatch_to_share(&state, request).await;
+    // Every answer, also redirects and password prompts: pages never tell other sites the
+    // secret link, and nothing of a protected share stays in a cache.
+    let headers = response.headers_mut();
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    if is_protected {
+        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
+    response
+}
+
+/// The answer of the share and whether the share has a password.
+async fn dispatch_to_share(state: &DispatchState, mut request: Request) -> (Response, bool) {
     let Some(rest) = request.uri().path().strip_prefix('/') else {
-        return not_found();
+        return (not_found(), false);
     };
     let (name, sub_path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
     let Some(share) = find_share(&state.shares, name) else {
-        return not_found();
+        return (not_found(), false);
     };
-    let (https_only, password) = {
+    let sub_path = sub_path.to_string();
+    let (https_only, password, wrong_password_gate) = {
         let options = share.options.read().unwrap_or_else(PoisonError::into_inner);
-        (options.https_only, options.password_hash)
+        (
+            options.https_only,
+            options.password_hash,
+            Arc::clone(&options.wrong_password_gate),
+        )
     };
+    let is_protected = password.is_some();
     // Before the redirect, so the HTTP server does not tell that the share exists.
     if https_only && !state.is_https {
-        return not_found();
+        return (not_found(), is_protected);
+    }
+    let is_read = matches!(*request.method(), Method::GET | Method::HEAD);
+    if !is_read && !is_same_origin(&request, state.is_https) {
+        let refused = (StatusCode::FORBIDDEN, "Not allowed from another site").into_response();
+        return (refused, is_protected);
     }
     // Before the password: the browser keeps the password for the folder of the asking URL,
     // which then is `/<name>/` and not the whole server.
     if sub_path.is_empty() {
-        return Redirect::permanent(&share_url_path(&share.name)).into_response();
+        let redirect = Redirect::permanent(&share_url_path(&share.name)).into_response();
+        return (redirect, is_protected);
     }
     if let Some(expected) = password {
         if !has_password(request.headers(), &expected) {
             if request.headers().contains_key(header::AUTHORIZATION) {
+                // One wrong guess per second and share, also when guesses come in parallel.
+                let _gate = wrong_password_gate.lock().await;
                 tokio::time::sleep(WRONG_PASSWORD_DELAY).await;
             }
-            return unauthorized(&share.name);
+            return (unauthorized(&share.name), is_protected);
         }
-    }
-    let is_read = matches!(*request.method(), Method::GET | Method::HEAD);
-    if !is_read && !is_same_origin(&request) {
-        return (StatusCode::FORBIDDEN, "Not allowed from another site").into_response();
     }
 
     let share_uri = match request.uri().query() {
         Some(query) => format!("{sub_path}?{query}"),
-        None => sub_path.to_string(),
+        None => sub_path,
     };
     let Ok(share_uri) = share_uri.parse::<Uri>() else {
-        return (StatusCode::BAD_REQUEST, "Invalid path").into_response();
+        let invalid = (StatusCode::BAD_REQUEST, "Invalid path").into_response();
+        return (invalid, is_protected);
     };
     *request.uri_mut() = share_uri;
 
@@ -199,24 +228,17 @@ async fn dispatch(State(state): State<DispatchState>, mut request: Request) -> R
             Ok(response) => response,
             Err(never) => match never {},
         },
-        () = share.cancel.cancelled() => return not_found(),
+        () = share.cancel.cancelled() => return (not_found(), is_protected),
     };
 
-    let (mut parts, body) = response.into_parts();
-    // Pages and files never tell other sites the secret link.
-    parts.headers.insert(
-        header::REFERRER_POLICY,
-        HeaderValue::from_static("no-referrer"),
-    );
-    if password.is_some() {
-        parts
-            .headers
-            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    }
+    let (parts, body) = response.into_parts();
     let body = body
         .into_data_stream()
         .take_until(share.cancel.cancelled_owned());
-    Response::from_parts(parts, Body::from_stream(body))
+    (
+        Response::from_parts(parts, Body::from_stream(body)),
+        is_protected,
+    )
 }
 
 #[cfg(test)]
@@ -355,6 +377,8 @@ mod tests {
         // password for `/fotos/` only.
         let redirect = get_with(&fixture.router, "/fotos", None).await;
         assert_eq!(redirect.status(), StatusCode::PERMANENT_REDIRECT);
+        assert_eq!(redirect.headers()[header::CACHE_CONTROL], "no-store");
+        assert_eq!(redirect.headers()[header::REFERRER_POLICY], "no-referrer");
         assert_eq!(
             get(&fixture.router, "/b.txt/").await,
             (StatusCode::OK, "file b".to_string())
@@ -378,6 +402,20 @@ mod tests {
                 .oneshot(request.body(Body::empty()).unwrap())
         };
         let refused = "Not allowed from another site";
+        // HTTP/2 has no Host header; its authority is part of the URI. The scheme counts too.
+        let http2 = |origin: &str| {
+            let request = Request::builder()
+                .method("POST")
+                .uri("http://192.168.1.5:55000/fotos/api/upload")
+                .header(header::ORIGIN, origin)
+                .body(Body::empty())
+                .unwrap();
+            fixture.router.clone().oneshot(request)
+        };
+        let (_, text) = read(http2("http://192.168.1.5:55000").await.unwrap()).await;
+        assert_ne!(text, refused);
+        let (_, text) = read(http2("https://192.168.1.5:55000").await.unwrap()).await;
+        assert_eq!(text, refused);
         let (_, text) = read(post(Some("http://evil.example")).await.unwrap()).await;
         assert_eq!(text, refused);
         let (_, text) = read(post(Some("null")).await.unwrap()).await;

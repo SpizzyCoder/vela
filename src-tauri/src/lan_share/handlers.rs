@@ -13,6 +13,7 @@ use axum::routing::{get, post};
 use axum::Router;
 use futures_util::{Stream, StreamExt};
 use tokio::io::AsyncWriteExt;
+use tokio_util::sync::CancellationToken;
 
 use crate::utils::{path_entry_exists, unique_path_with_index};
 
@@ -69,6 +70,8 @@ async fn ftp_page_handler() -> Html<&'static str> {
 pub(super) fn build_web_router(state: ShareState) -> Router {
     Router::new()
         .route("/", get(web_root_handler))
+        // A page's `../` link back to the top of the share.
+        .route("/files/", get(|| async { Redirect::to("../") }))
         .route("/api/list", get(ftp_list_handler))
         .route("/files/{*path}", get(ftp_file_handler))
         .with_state(state)
@@ -83,14 +86,12 @@ async fn web_root_handler(State(state): State<ShareState>) -> Response {
     Html(FTP_HTML).into_response()
 }
 
-fn allows_upload(state: &ShareState) -> bool {
-    state.file_hub.is_none()
-        && !state.render_html
-        && state
-            .options
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .allow_upload
+/// The stop signal of uploads when upload is allowed, read under one lock, so a turn-off in
+/// between cannot hand out the fresh signal of the next turn-on.
+fn upload_stop(state: &ShareState) -> Option<CancellationToken> {
+    let options = state.options.read().unwrap_or_else(PoisonError::into_inner);
+    (state.file_hub.is_none() && !state.render_html && options.allow_upload)
+        .then(|| options.upload_stop.clone())
 }
 
 fn hub_list_handler(state: &ShareState, query: &ListQuery) -> Response {
@@ -205,7 +206,7 @@ async fn ftp_list_handler(
         "currentPath": relative_path,
         "canGoUp": !relative_path.is_empty(),
         "shareName": share_name,
-        "canUpload": allows_upload(&state),
+        "canUpload": upload_stop(&state).is_some(),
         "entries": entries,
     });
 
@@ -275,15 +276,10 @@ async fn ftp_upload_handler(
     Query(query): Query<UploadQuery>,
     mut multipart: Multipart,
 ) -> Response {
-    if !allows_upload(&state) {
+    let Some(upload_stop) = upload_stop(&state) else {
         return (StatusCode::FORBIDDEN, "Upload not allowed").into_response();
-    }
-    let upload_stop = state
-        .options
-        .read()
-        .unwrap_or_else(PoisonError::into_inner)
-        .upload_stop
-        .clone();
+    };
+    let turned_off = || (StatusCode::FORBIDDEN, "Upload turned off").into_response();
 
     let target_dir = match resolve_sub_path(&state.share_path, query.path.as_deref()) {
         Ok(path) => path,
@@ -296,7 +292,14 @@ async fn ftp_upload_handler(
 
     let mut uploaded_count: u32 = 0;
 
-    while let Ok(Some(field)) = multipart.next_field().await {
+    loop {
+        let field = tokio::select! {
+            field = multipart.next_field() => field,
+            () = upload_stop.cancelled() => return turned_off(),
+        };
+        let Ok(Some(field)) = field else {
+            break;
+        };
         let raw_name = match field.file_name() {
             Some(name) => name.to_string(),
             None => continue,
@@ -312,9 +315,7 @@ async fn ftp_upload_handler(
 
         match save_upload_stream(&target, field, &upload_stop).await {
             Ok(_) => uploaded_count += 1,
-            Err(_) if upload_stop.is_cancelled() => {
-                return (StatusCode::FORBIDDEN, "Upload turned off").into_response();
-            }
+            Err(_) if upload_stop.is_cancelled() => return turned_off(),
             Err(_) => {}
         }
     }
@@ -383,7 +384,7 @@ fn persist_unique_with(
 async fn save_upload_stream<ChunkStream, ChunkError>(
     target: &Path,
     chunks: ChunkStream,
-    stop: &tokio_util::sync::CancellationToken,
+    stop: &CancellationToken,
 ) -> std::io::Result<PathBuf>
 where
     ChunkStream: Stream<Item = Result<Bytes, ChunkError>>,
@@ -433,8 +434,8 @@ mod tests {
         Ok(Bytes::from(text.to_string()))
     }
 
-    fn no_stop() -> tokio_util::sync::CancellationToken {
-        tokio_util::sync::CancellationToken::new()
+    fn no_stop() -> CancellationToken {
+        CancellationToken::new()
     }
 
     #[tokio::test]
@@ -638,6 +639,8 @@ mod tests {
         assert_eq!(location(&folder), "about%20us/index.html");
         let folder = send(&router, get_request("/files/about%20us/")).await;
         assert_eq!(location(&folder), "index.html");
+        let top = send(&router, get_request("/files/")).await;
+        assert_eq!(location(&top), "../");
 
         let (_, listing) = body(send(&router, get_request("/api/list")).await).await;
         assert!(listing.contains("\"canUpload\":false"), "{listing}");

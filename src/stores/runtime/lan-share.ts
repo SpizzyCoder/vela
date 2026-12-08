@@ -23,6 +23,16 @@ export function sessionFieldsOf(result: LanShareResult): Pick<LanShareSession, '
   };
 }
 
+function pickSessionFields(session: LanShareSession): Pick<LanShareSession, 'address' | 'mdnsAddress' | 'iosAddress' | 'revision' | 'options'> {
+  return {
+    address: session.address,
+    mdnsAddress: session.mdnsAddress,
+    iosAddress: session.iosAddress,
+    revision: session.revision,
+    options: session.options,
+  };
+}
+
 function sameHubPaths(left?: string[], right?: string[]): boolean {
   return (left ?? []).join('\n') === (right ?? []).join('\n');
 }
@@ -56,9 +66,25 @@ export const useLanShareStore = defineStore('lan-share', () => {
     }
   }
 
-  /** Adds a share, or puts it in the place of `replaceId` (mode switch). */
+  /** Results of events for shares the app does not show yet; their start answer may be older. */
+  const earlyResults = new Map<string, LanShareResult>();
+
+  /** Adds a share, or puts it in the place of `replaceId` (mode switch). Newer links and options
+   * from an event that came before the start answer win. */
   function upsertSession(session: LanShareSession, replaceId?: string) {
     const index = sessions.value.findIndex(item => item.id === (replaceId ?? session.id));
+    const early = earlyResults.get(session.id);
+    earlyResults.delete(session.id);
+
+    if (early && early.revision > session.revision) {
+      Object.assign(session, sessionFieldsOf(early));
+    }
+
+    const current = sessions.value[index];
+
+    if (current && current.revision > session.revision) {
+      Object.assign(session, pickSessionFields(current));
+    }
 
     if (index === -1) {
       sessions.value.push(session);
@@ -74,6 +100,7 @@ export const useLanShareStore = defineStore('lan-share', () => {
 
   function clearSessions() {
     sessions.value = [];
+    earlyResults.clear();
   }
 
   /** Takes new links and options from the backend; the QR codes are set by the caller. */
@@ -82,7 +109,10 @@ export const useLanShareStore = defineStore('lan-share', () => {
       const session = sessions.value.find(item => item.id === result.id);
 
       // A late event must not bring back older links or options.
-      if (session && result.revision > session.revision) {
+      if (!session) {
+        earlyResults.set(result.id, result);
+      }
+      else if (result.revision > session.revision) {
         Object.assign(session, sessionFieldsOf(result));
       }
     }

@@ -441,6 +441,26 @@ describe('useLanShare', () => {
     expect(lanShareLink(store.sessions[0])).toBe('http://explorer-2.local:55000/a.txt/');
   });
 
+  it('an event that comes before the start answer is not lost', async () => {
+    fakeBackend();
+    const { startShare, listenForLinkChanges } = useLanShare();
+    await listenForLinkChanges();
+    await mocks.listeners.get('lan-share-links-changed')!({
+      payload: [{
+        id: 's1',
+        name: 'a.txt',
+        address: 'http://192.168.1.5:55000/a.txt/',
+        mdns_address: 'http://explorer-2.local:55000/a.txt/',
+        ios_address: null,
+        revision: 100,
+      }],
+    });
+
+    await startShare([entry('/tmp/a.txt')]);
+
+    expect(lanShareLink(useLanShareStore().sessions[0])).toBe('http://explorer-2.local:55000/a.txt/');
+  });
+
   it('checks host names like the backend', () => {
     for (const valid of ['explorer', 'a', 'pc-2', 'x'.repeat(63)]) {
       expect(isValidLanShareHostName(valid)).toBe(true);
