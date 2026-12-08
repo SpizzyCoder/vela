@@ -40,6 +40,7 @@ const STRIP_MAX_ITEMS = 8;
 
 const cachedMenus = new Map<string, CachedShellMenu>();
 const pendingLoads = new Map<string, Promise<ShellMenu>>();
+const latestRequests = new Map<string, string>();
 let prefetchTimer: ReturnType<typeof setTimeout> | undefined;
 
 function normalizeName(name: string) {
@@ -128,27 +129,35 @@ async function requestItems(command: string, args: Record<string, unknown>, sour
     console.error(`Failed to load ${source} context menu:`, invokeError);
   }
 
-  return [];
+  return null;
 }
 
 async function fetchShellMenu(entries: DirEntry[]) {
+  const type = typeKey(entries);
+  const paths = pathsKey(entries);
+  latestRequests.set(type, paths);
+
   const [legacyItems, modernItems] = await Promise.all([
     requestItems('get_shell_context_menu', { filePath: entries[0].path }, 'legacy'),
     requestItems('get_modern_context_menu', { filePaths: entries.map(entry => entry.path) }, 'modern'),
   ]);
 
   // The old menu first: its commands run by a fixed verb and carry small icons.
-  const menu = splitShellMenu(dropDuplicates([...legacyItems, ...modernItems]));
+  const menu = splitShellMenu(dropDuplicates([...legacyItems ?? [], ...modernItems ?? []]));
 
-  for (const [key, cached] of cachedMenus) {
-    if (isExpired(cached)) cachedMenus.delete(key);
+  // Only a complete answer to the newest request of this type goes into the cache.
+  if (legacyItems && modernItems && latestRequests.get(type) === paths) {
+    for (const [key, cached] of cachedMenus) {
+      if (isExpired(cached)) cachedMenus.delete(key);
+    }
+
+    cachedMenus.set(type, {
+      pathsKey: paths,
+      loadedAt: Date.now(),
+      menu,
+    });
   }
 
-  cachedMenus.set(typeKey(entries), {
-    pathsKey: pathsKey(entries),
-    loadedAt: Date.now(),
-    menu,
-  });
   return menu;
 }
 
@@ -195,5 +204,6 @@ export function prefetchShellMenu(entries: DirEntry[]) {
 export function clearShellMenuCache() {
   cachedMenus.clear();
   pendingLoads.clear();
+  latestRequests.clear();
   clearTimeout(prefetchTimer);
 }
