@@ -83,12 +83,23 @@ function handlePointerDown(item: Tab, event: PointerEvent) {
 </style>
 
 <style>
+.tab-draggable {
+  min-width: min-content;
+  flex: 1;
+}
+
 .draggable-list--horizontal {
   display: flex;
 }
 
+/* Many tabs shrink evenly down to a minimum width, then the strip scrolls.
+   The size containment keeps long titles from widening a tab. */
+
 .draggable-list__item {
   position: relative;
+  min-width: var(--vela-tab-min-width);
+  flex: 0 1 var(--vela-tab-width);
+  contain: inline-size;
 }
 
 .draggable-list__item--drag-active {

@@ -49,6 +49,18 @@ const { fadeWidth, scrollFadeClass, scrollFadeStyle, updateScrollFade } = useHor
 });
 const { handleTabStripTouchMove } = useTabDrag();
 
+function openNewTab() {
+  workspacesStore.openNewTab(undefined, { paneId: props.pane.id });
+}
+
+// A middle click on a tab closes it (see Tab); on the free space of the strip it opens a new tab.
+function handleMiddleMouseDown(event: MouseEvent) {
+  if (event.button !== 1 || (event.target as Element | null)?.closest('.tab')) return;
+
+  event.preventDefault();
+  openNewTab();
+}
+
 useEventListener(scrollContainerRef, 'touchmove', handleTabStripTouchMove, { passive: false });
 
 // Layout reads wait for the next frame (still before it is painted), so they share its layout
@@ -176,7 +188,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="tab-bar tab-bar--compact animate-vela-ui-fade-in">
+  <div
+    class="tab-bar tab-bar--compact animate-vela-ui-fade-in"
+    @mousedown="handleMiddleMouseDown"
+  >
     <div
       ref="scrollContainerRef"
       class="tab-bar__base-container"
@@ -213,7 +228,7 @@ onBeforeUnmount(() => {
           class="tab-bar__add-tab-button"
           variant="ghost"
           size="xs"
-          @click="workspacesStore.openNewTab(undefined, { paneId: props.pane.id })"
+          @click="openNewTab"
         >
           <PlusIcon :size="14" />
         </Button>
@@ -261,10 +276,10 @@ onBeforeUnmount(() => {
 
 .tab-bar__base {
   display: flex;
-  width: fit-content;
+  min-width: min-content;
   height: var(--vela-tab);
+  flex: 1;
   align-items: center;
-  justify-content: center;
 }
 
 .tab-bar__add-tab-button {
