@@ -1277,7 +1277,8 @@
       "createLink": "लिंक बनाएं",
       "open": "खोलें",
       "openInNewPane": "नए फलक में खोलें",
-      "copyAsPath": "पथ के रूप में कॉपी करें"
+      "copyAsPath": "पथ के रूप में कॉपी करें",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "प्रतीकात्मक लिंक",
@@ -1527,7 +1528,20 @@
     "hubSharedSelectionCount": "{count} चयनित फ़ाइलें",
     "activeShares": "सक्रिय शेयर: {count}",
     "stopAll": "सभी बंद करें",
-    "copyLink": "लिंक कॉपी करें"
+    "copyLink": "लिंक कॉपी करें",
+    "failedToChange": "LAN शेयर बदला नहीं जा सका",
+    "modeWeb": "वेब",
+    "modeWebDescription": "ब्राउज़र में HTML पेज दिखाएँ, बिना स्क्रिप्ट के",
+    "optionUpload": "अपलोड",
+    "optionUploadDescription": "आगंतुक साझा फ़ोल्डर में फ़ाइलें अपलोड कर सकते हैं",
+    "optionHttpsOnly": "केवल HTTPS",
+    "optionHttpsOnlyDescription": "केवल एन्क्रिप्टेड लिंक काम करता है। ब्राउज़र स्व-हस्ताक्षरित प्रमाणपत्र के बारे में चेतावनी देते हैं।",
+    "optionStopAfter": "इसके बाद रोकें: {time}",
+    "stopNever": "कभी नहीं",
+    "stopHours": "{count} घं",
+    "optionPassword": "पासवर्ड",
+    "optionPasswordDescription": "ब्राउज़र इसे पूछते हैं। HTTP पर यह बिना एन्क्रिप्शन के जाता है; इसे सुरक्षित करने के लिए केवल HTTPS चालू करें।",
+    "passwordPlaceholder": "नया पासवर्ड, खाली = कोई नहीं"
   },
   "dirSizeHints": {
     "partial": "आंशिक गिनती",

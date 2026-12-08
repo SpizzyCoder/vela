@@ -1277,7 +1277,8 @@
       "createLink": "لنک بنائیں",
       "open": "کھولیں",
       "openInNewPane": "نئے پین میں کھولیں",
-      "copyAsPath": "بطور راستہ نقل کریں"
+      "copyAsPath": "بطور راستہ نقل کریں",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "علامتی لنک",
@@ -1527,7 +1528,20 @@
     "hubSharedSelectionCount": "{count} فائلیں منتخب",
     "activeShares": "فعال شیئرز: {count}",
     "stopAll": "سب بند کریں",
-    "copyLink": "لنک کاپی کریں"
+    "copyLink": "لنک کاپی کریں",
+    "failedToChange": "LAN شیئر تبدیل نہیں ہو سکا",
+    "modeWeb": "ویب",
+    "modeWebDescription": "براؤزر میں HTML صفحات دکھائیں، اسکرپٹ کے بغیر",
+    "optionUpload": "اپلوڈ",
+    "optionUploadDescription": "آنے والے شیئر شدہ فولڈر میں فائلیں اپلوڈ کر سکتے ہیں",
+    "optionHttpsOnly": "صرف HTTPS",
+    "optionHttpsOnlyDescription": "صرف خفیہ کردہ لنک کام کرتا ہے۔ براؤزر خود دستخط شدہ سرٹیفکیٹ پر انتباہ دیتے ہیں۔",
+    "optionStopAfter": "اس کے بعد روکیں: {time}",
+    "stopNever": "کبھی نہیں",
+    "stopHours": "{count} گھنٹے",
+    "optionPassword": "پاس ورڈ",
+    "optionPasswordDescription": "براؤزر اسے مانگتے ہیں۔ HTTP پر یہ بغیر خفیہ کاری کے جاتا ہے؛ اسے محفوظ رکھنے کے لیے صرف HTTPS آن کریں۔",
+    "passwordPlaceholder": "نیا پاس ورڈ، خالی = کوئی نہیں"
   },
   "dirSizeHints": {
     "partial": "جزوی گنتی",

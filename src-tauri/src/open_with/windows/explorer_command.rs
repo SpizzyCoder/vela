@@ -31,7 +31,11 @@ use windows::Win32::UI::Shell::{
 struct InvokeTarget {
     clsid: GUID,
     sub_index: Option<u32>,
+    title: String,
 }
+
+// Commands Vela already has in its own menu, by the verb id in the package manifest.
+const EXCLUDED_MANIFEST_VERBS: &[&str] = &["OpenTerminalHere"];
 
 // A modern context-menu handler discovered from a package manifest, together
 // with the file-system item types (`*`, `Directory`, `.jpg`, etc.) it was
@@ -90,6 +94,7 @@ pub fn get_modern_context_menu_impl(file_paths: &[String]) -> GetShellContextMen
 pub fn invoke_modern_context_menu_item_impl(
     file_paths: &[String],
     command_id: u32,
+    command_name: Option<&str>,
 ) -> OpenWithResult {
     if file_paths.is_empty() {
         return OpenWithResult {
@@ -106,7 +111,21 @@ pub fn invoke_modern_context_menu_item_impl(
             Ok(array) => {
                 let selection = selection_items(file_paths);
                 let (_, targets) = build_menu(&array, &selection, false);
-                match targets.get(&command_id) {
+                // The list in the UI may come from another file of the same type, where
+                // the ids can differ. Keep the id while its title matches, else use the
+                // title if exactly one command has it.
+                let target = match command_name {
+                    None => targets.get(&command_id),
+                    Some(name) => targets
+                        .get(&command_id)
+                        .filter(|target| target.title == name)
+                        .or_else(|| {
+                            let mut matches =
+                                targets.values().filter(|target| target.title == name);
+                            matches.next().filter(|_| matches.next().is_none())
+                        }),
+                };
+                match target {
                     Some(target) => invoke_target(&array, target),
                     None => OpenWithResult {
                         success: false,
@@ -242,6 +261,7 @@ unsafe fn build_menu(
             InvokeTarget {
                 clsid,
                 sub_index: None,
+                title: title.clone(),
             },
         );
 
@@ -311,6 +331,7 @@ unsafe fn collect_sub_commands(
                         InvokeTarget {
                             clsid: parent_clsid,
                             sub_index: Some(sub_index),
+                            title: title.clone(),
                         },
                     );
 
@@ -504,6 +525,12 @@ fn parse_context_menu_registrations(manifest_xml: &str) -> Vec<(GUID, String)> {
             .descendants()
             .filter(|node| node.tag_name().name() == "Verb")
         {
+            if verb_node
+                .attribute("Id")
+                .is_some_and(|verb_id| EXCLUDED_MANIFEST_VERBS.contains(&verb_id))
+            {
+                continue;
+            }
             let Some(clsid_attribute) = verb_node.attribute("Clsid") else {
                 continue;
             };
@@ -626,4 +653,28 @@ fn parse_clsid(value: &str) -> Option<GUID> {
     }
 
     u128::from_str_radix(&cleaned, 16).ok().map(GUID::from_u128)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn skips_handlers_for_commands_vela_has_itself() {
+        let manifest = r#"<Package><Extensions><FileExplorerContextMenus>
+            <ItemType Type="Directory">
+                <Verb Id="OpenTerminalHere" Clsid="9f156763-7844-4dc4-b2b1-901f640f5155" />
+                <Verb Id="PowerRename" Clsid="1861e28b-a1f0-4ef4-a1fe-4c8ca88e2174" />
+            </ItemType>
+        </FileExplorerContextMenus></Extensions></Package>"#;
+
+        let registrations = parse_context_menu_registrations(manifest);
+
+        assert_eq!(registrations.len(), 1);
+        assert_eq!(
+            registrations[0].0,
+            GUID::from_u128(0x1861e28b_a1f0_4ef4_a1fe_4c8ca88e2174)
+        );
+        assert_eq!(registrations[0].1, "Directory");
+    }
 }

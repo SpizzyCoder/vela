@@ -1277,7 +1277,8 @@
       "createLink": "Ustvari povezavo",
       "open": "Odpri",
       "openInNewPane": "Odpri v novem podoknu",
-      "copyAsPath": "Kopiraj kot pot"
+      "copyAsPath": "Kopiraj kot pot",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "Simbolična povezava",
@@ -1527,7 +1528,20 @@
     "hubSharedSelectionCount": "{count} izbranih datotek",
     "activeShares": "Aktivna deljenja: {count}",
     "stopAll": "Ustavi vse",
-    "copyLink": "Kopiraj povezavo"
+    "copyLink": "Kopiraj povezavo",
+    "failedToChange": "Skupne rabe LAN ni bilo mogoče spremeniti",
+    "modeWeb": "Splet",
+    "modeWebDescription": "Prikaži strani HTML v brskalniku, brez skript",
+    "optionUpload": "Nalaganje",
+    "optionUploadDescription": "Obiskovalci lahko nalagajo datoteke v deljeno mapo",
+    "optionHttpsOnly": "Samo HTTPS",
+    "optionHttpsOnlyDescription": "Deluje samo šifrirana povezava. Brskalniki opozorijo na samopodpisano potrdilo.",
+    "optionStopAfter": "Ustavi po: {time}",
+    "stopNever": "Nikoli",
+    "stopHours": "{count} h",
+    "optionPassword": "Geslo",
+    "optionPasswordDescription": "Brskalniki ga zahtevajo. Prek HTTP potuje nešifrirano; vklopite Samo HTTPS, da ga zaščitite.",
+    "passwordPlaceholder": "Novo geslo, prazno za brez"
   },
   "dirSizeHints": {
     "partial": "Delno šteto",

@@ -1245,7 +1245,8 @@
       "createLink": "Link erstellen",
       "open": "Öffnen",
       "openInNewPane": "In neuem Bereich öffnen",
-      "copyAsPath": "Als Pfad kopieren"
+      "copyAsPath": "Als Pfad kopieren",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "Symbolischer Link",
@@ -1527,7 +1528,20 @@
     "hubSharedSelectionCount": "{count} ausgewählte Dateien",
     "activeShares": "Aktive Freigaben: {count}",
     "stopAll": "Alle beenden",
-    "copyLink": "Link kopieren"
+    "copyLink": "Link kopieren",
+    "failedToChange": "LAN-Freigabe konnte nicht geändert werden",
+    "modeWeb": "Web",
+    "modeWebDescription": "HTML-Seiten im Browser anzeigen, ohne Skripte",
+    "optionUpload": "Upload",
+    "optionUploadDescription": "Besucher können Dateien in den freigegebenen Ordner hochladen",
+    "optionHttpsOnly": "Nur HTTPS",
+    "optionHttpsOnlyDescription": "Nur der verschlüsselte Link funktioniert. Browser warnen vor dem selbst signierten Zertifikat.",
+    "optionStopAfter": "Stopp nach: {time}",
+    "stopNever": "Nie",
+    "stopHours": "{count} h",
+    "optionPassword": "Passwort",
+    "optionPasswordDescription": "Browser fragen danach. Über HTTP wird es unverschlüsselt gesendet; schalte „Nur HTTPS“ ein, um es zu schützen.",
+    "passwordPlaceholder": "Neues Passwort, leer für keines"
   },
   "dirSizeHints": {
     "partial": "Teilweise gezählt",

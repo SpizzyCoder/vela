@@ -7,15 +7,23 @@
 // License: GNU GPLv3 or later. See the license file in the project root for more information.
 // Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
-import { defineComponent, reactive } from 'vue';
+import { defineComponent, nextTick, reactive } from 'vue';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import type { DirContents } from '@/types/dir-entry';
 import type { Tab } from '@/types/workspaces';
 import type { TabHistory } from '@/stores/storage/workspaces';
 
-const { resolveDirectoryContentsMock, workspacesStoreMock, navigatorSettingsMock } = vi.hoisted(() => ({
+const {
+  resolveDirectoryContentsMock,
+  workspacesStoreMock,
+  navigatorSettingsMock,
+  dirChangeSubscriberMock,
+} = vi.hoisted(() => ({
   resolveDirectoryContentsMock: vi.fn(),
+  dirChangeSubscriberMock: {
+    current: null as import('@/modules/navigator/utils/dir-change-listener').DirChangeSubscriber | null,
+  },
   navigatorSettingsMock: {} as {
     defaultDirectory?: {
       kind: 'custom';
@@ -31,9 +39,14 @@ const { resolveDirectoryContentsMock, workspacesStoreMock, navigatorSettingsMock
     lastRenamedPath: null,
     lastMovedPaths: null,
     lastDeletedPaths: null as string[] | null,
-    lastModifiedDirectoryPaths: null,
+    lastModifiedDirectoryPaths: null as string[] | null,
   },
 }));
+
+// Node's own localStorage has no storage file in tests and then hides the one of jsdom.
+if (typeof globalThis.localStorage?.getItem !== 'function') {
+  vi.stubGlobal('localStorage', { getItem: () => null });
+}
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined) }));
 vi.mock('@tauri-apps/api/path', () => ({ homeDir: vi.fn(async () => '/home') }));
@@ -72,7 +85,15 @@ vi.mock('@/modules/navigator/utils/resolve-navigator-folder-settings', () => ({
 vi.mock('@/modules/navigator/components/file-browser/utils/file-browser-sort-columns', () => ({
   getFileBrowserSortReadDirOptions: () => ({}),
 }));
-vi.mock('@/modules/navigator/utils/dir-change-listener', () => ({ subscribeDirChange: () => () => {} }));
+vi.mock('@/modules/navigator/utils/dir-change-listener', () => ({
+  subscribeDirChange: (subscriber: NonNullable<typeof dirChangeSubscriberMock.current>) => {
+    dirChangeSubscriberMock.current = subscriber;
+
+    return () => {
+      dirChangeSubscriberMock.current = null;
+    };
+  },
+}));
 vi.mock('@/utils/virtual-locations', async importOriginal => ({
   ...await importOriginal<typeof import('@/utils/virtual-locations')>(),
   resolveDirectoryContents: resolveDirectoryContentsMock,
@@ -81,6 +102,7 @@ vi.mock('@/utils/virtual-locations', async importOriginal => ({
 import { useFileBrowserNavigation } from '../use-file-browser-navigation';
 import { useWorkspacesStore } from '@/stores/storage/workspaces';
 import { invoke } from '@tauri-apps/api/core';
+import { DIR_WATCHER_DEBOUNCE_MS } from '@/modules/navigator/constants/dir-watcher';
 
 function createDirContents(path: string): DirContents {
   return {
@@ -266,5 +288,122 @@ describe('useFileBrowserNavigation deleted folder', () => {
     browser.wrapper.unmount();
     vi.mocked(invoke).mockReset();
     delete navigatorSettingsMock.defaultDirectory;
+  });
+});
+
+async function settle() {
+  for (let index = 0; index < 20; index += 1) {
+    await Promise.resolve();
+  }
+}
+
+async function mountRefreshedFolder() {
+  workspacesStoreMock.tabHistory = reactive<TabHistory>({
+    paths: ['/data'],
+    index: 0,
+  });
+  workspacesStoreMock.lastModifiedDirectoryPaths = null;
+  const tab = reactive<Tab>({
+    id: 'tab',
+    name: 'data',
+    path: '/data',
+    type: 'directory',
+    filterQuery: '',
+    dirEntries: [],
+    selectedDirEntries: [],
+  });
+  resolveDirectoryContentsMock.mockReset();
+  resolveDirectoryContentsMock.mockImplementation(async (path: string) => createDirContents(path));
+
+  const browser = mountFileBrowser(tab);
+  await browser.navigation.init();
+  await vi.waitFor(() => expect(dirChangeSubscriberMock.current).not.toBeNull());
+  resolveDirectoryContentsMock.mockClear();
+  return browser;
+}
+
+describe('useFileBrowserNavigation refresh after a file operation', () => {
+  it('reads the folder once when an operation signals it and then asks for a refresh', async () => {
+    const browser = await mountRefreshedFolder();
+
+    useWorkspacesStore().lastModifiedDirectoryPaths = ['/data'];
+    void browser.navigation.silentRefresh();
+    await settle();
+
+    expect(resolveDirectoryContentsMock).toHaveBeenCalledTimes(1);
+    browser.wrapper.unmount();
+  });
+
+  it('skips the refresh after an operation whose signal was already read', async () => {
+    const browser = await mountRefreshedFolder();
+    const store = useWorkspacesStore();
+    const signalBefore = store.lastModifiedDirectoryPaths;
+
+    store.lastModifiedDirectoryPaths = ['/data'];
+    await nextTick();
+    void browser.navigation.silentRefresh(signalBefore);
+    await settle();
+
+    expect(resolveDirectoryContentsMock).toHaveBeenCalledTimes(1);
+    browser.wrapper.unmount();
+  });
+
+  it('reads the folder when the operation signalled another folder', async () => {
+    const browser = await mountRefreshedFolder();
+    const store = useWorkspacesStore();
+    const signalBefore = store.lastModifiedDirectoryPaths;
+
+    store.lastModifiedDirectoryPaths = ['/elsewhere'];
+    await nextTick();
+    void browser.navigation.silentRefresh(signalBefore);
+    await settle();
+
+    expect(resolveDirectoryContentsMock).toHaveBeenCalledTimes(1);
+    expect(resolveDirectoryContentsMock).toHaveBeenCalledWith('/data', expect.anything());
+    browser.wrapper.unmount();
+  });
+
+  it('joins refreshes asked for together into one read', async () => {
+    const browser = await mountRefreshedFolder();
+
+    void browser.navigation.silentRefresh();
+    void browser.navigation.silentRefresh();
+    await settle();
+
+    expect(resolveDirectoryContentsMock).toHaveBeenCalledTimes(1);
+    browser.wrapper.unmount();
+  });
+
+  it('skips the watcher refresh when a full read started after the change event', async () => {
+    const browser = await mountRefreshedFolder();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      dirChangeSubscriberMock.current!.onChange({
+        watchedPath: '/data',
+        changedPath: '/data/new.txt',
+        kind: 'create',
+      });
+      await browser.navigation.silentRefresh();
+      vi.advanceTimersByTime(DIR_WATCHER_DEBOUNCE_MS);
+      await settle();
+
+      expect(resolveDirectoryContentsMock).toHaveBeenCalledTimes(1);
+
+      // A change after that read is read again.
+      dirChangeSubscriberMock.current!.onChange({
+        watchedPath: '/data',
+        changedPath: '/data/other.txt',
+        kind: 'create',
+      });
+      vi.advanceTimersByTime(DIR_WATCHER_DEBOUNCE_MS);
+      await settle();
+
+      expect(resolveDirectoryContentsMock).toHaveBeenCalledTimes(2);
+    }
+    finally {
+      vi.useRealTimers();
+      browser.wrapper.unmount();
+    }
   });
 });

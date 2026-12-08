@@ -275,8 +275,10 @@ pub async fn mount_nfs_location(
 }
 
 #[tauri::command]
-pub fn path_exists(path: String) -> bool {
-    path_helpers::path_exists(path)
+pub async fn path_exists(path: String) -> bool {
+    tauri::async_runtime::spawn_blocking(move || path_helpers::path_exists(path))
+        .await
+        .unwrap_or(false)
 }
 
 #[tauri::command]
@@ -290,16 +292,20 @@ pub async fn probe_favorite_path(path: String) -> path_helpers::FavoritePathProb
 }
 
 #[tauri::command]
-pub fn paths_are_directories(paths: Vec<String>) -> Vec<bool> {
-    paths
-        .into_iter()
-        .map(|path| {
-            std::path::Path::new(&path)
-                .symlink_metadata()
-                .map(|meta| meta.is_dir())
-                .unwrap_or(false)
-        })
-        .collect()
+pub async fn paths_are_directories(paths: Vec<String>) -> Vec<bool> {
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .map(|path| {
+                std::path::Path::new(&path)
+                    .symlink_metadata()
+                    .map(|meta| meta.is_dir())
+                    .unwrap_or(false)
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
 }
 
 pub fn path_volume_is_case_sensitive(path: String) -> Result<bool, String> {

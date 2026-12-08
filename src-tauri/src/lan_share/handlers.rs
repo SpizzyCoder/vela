@@ -3,15 +3,17 @@
 // Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Multipart, Query, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::{Html, IntoResponse, Response};
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::Router;
 use futures_util::{Stream, StreamExt};
 use tokio::io::AsyncWriteExt;
+use tokio_util::sync::CancellationToken;
 
 use crate::utils::{path_entry_exists, unique_path_with_index};
 
@@ -35,7 +37,7 @@ async fn stream_handler(State(state): State<ShareState>, headers: HeaderMap) -> 
         return (StatusCode::NOT_FOUND, "File not found").into_response();
     }
 
-    stream_file_response(path, &headers).await
+    stream_file_response(path, &headers, state.render_html).await
 }
 
 pub(super) fn build_stream_dir_router(state: ShareState) -> Router {
@@ -62,6 +64,34 @@ pub(super) fn build_ftp_router(state: ShareState) -> Router {
 
 async fn ftp_page_handler() -> Html<&'static str> {
     Html(FTP_HTML)
+}
+
+/// Web mode for a folder: its `index.html`, or the file list (without upload) when it has none.
+pub(super) fn build_web_router(state: ShareState) -> Router {
+    Router::new()
+        .route("/", get(web_root_handler))
+        // A page's `../` link back to the top of the share.
+        .route("/files/", get(|| async { Redirect::to("../") }))
+        .route("/api/list", get(ftp_list_handler))
+        .route("/files/{*path}", get(ftp_file_handler))
+        .with_state(state)
+}
+
+const INDEX_PAGE: &str = "index.html";
+
+async fn web_root_handler(State(state): State<ShareState>) -> Response {
+    if state.share_path.join(INDEX_PAGE).is_file() {
+        return Redirect::to(&format!("files/{INDEX_PAGE}")).into_response();
+    }
+    Html(FTP_HTML).into_response()
+}
+
+/// The stop signal of uploads when upload is allowed, read under one lock, so a turn-off in
+/// between cannot hand out the fresh signal of the next turn-on.
+fn upload_stop(state: &ShareState) -> Option<CancellationToken> {
+    let options = state.options.read().unwrap_or_else(PoisonError::into_inner);
+    (state.file_hub.is_none() && !state.render_html && options.allow_upload)
+        .then(|| options.upload_stop.clone())
 }
 
 fn hub_list_handler(state: &ShareState, query: &ListQuery) -> Response {
@@ -176,6 +206,7 @@ async fn ftp_list_handler(
         "currentPath": relative_path,
         "canGoUp": !relative_path.is_empty(),
         "shareName": share_name,
+        "canUpload": upload_stop(&state).is_some(),
         "entries": entries,
     });
 
@@ -200,7 +231,7 @@ async fn hub_file_handler(
         return (StatusCode::NOT_FOUND, "File not found").into_response();
     }
 
-    stream_file_response(target, request_headers).await
+    stream_file_response(target, request_headers, false).await
 }
 
 async fn ftp_file_handler(
@@ -217,6 +248,19 @@ async fn ftp_file_handler(
         Err(status) => return (status, "Invalid path").into_response(),
     };
 
+    // Web mode: a link to a folder opens its index.html, like on a web server.
+    if state.render_html && target.join(INDEX_PAGE).is_file() {
+        let folder = file_path.trim_end_matches('/');
+        return match file_path.ends_with('/') {
+            true => Redirect::to(INDEX_PAGE),
+            false => Redirect::to(&format!(
+                "{}/{INDEX_PAGE}",
+                urlencoding::encode(folder.rsplit('/').next().unwrap_or(folder))
+            )),
+        }
+        .into_response();
+    }
+
     let is_upload_temp = target
         .file_name()
         .is_some_and(|name| is_upload_temp_name(&name.to_string_lossy()));
@@ -224,7 +268,7 @@ async fn ftp_file_handler(
         return (StatusCode::NOT_FOUND, "File not found").into_response();
     }
 
-    stream_file_response(&target, &headers).await
+    stream_file_response(&target, &headers, state.render_html).await
 }
 
 async fn ftp_upload_handler(
@@ -232,9 +276,10 @@ async fn ftp_upload_handler(
     Query(query): Query<UploadQuery>,
     mut multipart: Multipart,
 ) -> Response {
-    if state.file_hub.is_some() {
+    let Some(upload_stop) = upload_stop(&state) else {
         return (StatusCode::FORBIDDEN, "Upload not allowed").into_response();
-    }
+    };
+    let turned_off = || (StatusCode::FORBIDDEN, "Upload turned off").into_response();
 
     let target_dir = match resolve_sub_path(&state.share_path, query.path.as_deref()) {
         Ok(path) => path,
@@ -247,7 +292,14 @@ async fn ftp_upload_handler(
 
     let mut uploaded_count: u32 = 0;
 
-    while let Ok(Some(field)) = multipart.next_field().await {
+    loop {
+        let field = tokio::select! {
+            field = multipart.next_field() => field,
+            () = upload_stop.cancelled() => return turned_off(),
+        };
+        let Ok(Some(field)) = field else {
+            break;
+        };
         let raw_name = match field.file_name() {
             Some(name) => name.to_string(),
             None => continue,
@@ -261,8 +313,10 @@ async fn ftp_upload_handler(
             continue;
         }
 
-        if save_upload_stream(&target, field).await.is_ok() {
-            uploaded_count += 1;
+        match save_upload_stream(&target, field, &upload_stop).await {
+            Ok(_) => uploaded_count += 1,
+            Err(_) if upload_stop.is_cancelled() => return turned_off(),
+            Err(_) => {}
         }
     }
 
@@ -325,11 +379,12 @@ fn persist_unique_with(
 }
 
 /// Writes under a hidden temporary name in the same folder and renames it when complete.
-/// The temporary file is removed when the upload fails or is dropped (share stopped), so no
-/// cut-off file is left under the real name.
+/// The temporary file is removed when the upload fails, is dropped (share stopped) or `stop`
+/// is cancelled (upload turned off), so no cut-off file is left under the real name.
 async fn save_upload_stream<ChunkStream, ChunkError>(
     target: &Path,
     chunks: ChunkStream,
+    stop: &CancellationToken,
 ) -> std::io::Result<PathBuf>
 where
     ChunkStream: Stream<Item = Result<Bytes, ChunkError>>,
@@ -347,24 +402,58 @@ where
     let (file, temp_path) = builder.tempfile_in(folder)?.into_parts();
     let mut file = tokio::fs::File::from_std(file);
 
+    let turned_off = || std::io::Error::other("Upload turned off");
     let mut chunks = std::pin::pin!(chunks);
-    while let Some(chunk) = chunks.next().await {
+    loop {
+        let chunk = tokio::select! {
+            chunk = chunks.next() => chunk,
+            () = stop.cancelled() => return Err(turned_off()),
+        };
+        let Some(chunk) = chunk else {
+            break;
+        };
         let bytes = chunk.map_err(|error| std::io::Error::other(error.to_string()))?;
         file.write_all(&bytes).await?;
     }
     file.flush().await?;
     drop(file);
 
+    if stop.is_cancelled() {
+        return Err(turned_off());
+    }
     persist_unique(temp_path, target)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::http::header;
     use futures_util::stream;
 
     fn chunk(text: &str) -> Result<Bytes, String> {
         Ok(Bytes::from(text.to_string()))
+    }
+
+    fn no_stop() -> CancellationToken {
+        CancellationToken::new()
+    }
+
+    #[tokio::test]
+    async fn turning_upload_off_ends_a_waiting_upload_without_a_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let target = temp.path().join("photo.jpg");
+        let stop = no_stop();
+        // The client sent one chunk and waits; nothing more arrives.
+        let chunks = stream::iter(vec![chunk("ab")]).chain(stream::pending());
+        let turn_off = async {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            stop.cancel();
+        };
+
+        let (saved, ()) = tokio::join!(save_upload_stream(&target, chunks, &stop), turn_off);
+
+        assert!(saved.is_err());
+        assert!(folder_names(temp.path()).is_empty());
     }
 
     #[tokio::test]
@@ -372,9 +461,13 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let target = temp.path().join("photo.jpg");
 
-        let saved = save_upload_stream(&target, stream::iter(vec![chunk("ab"), chunk("cd")]))
-            .await
-            .unwrap();
+        let saved = save_upload_stream(
+            &target,
+            stream::iter(vec![chunk("ab"), chunk("cd")]),
+            &no_stop(),
+        )
+        .await
+        .unwrap();
 
         assert_eq!(saved, target);
         assert_eq!(std::fs::read(&target).unwrap(), b"abcd");
@@ -387,7 +480,7 @@ mod tests {
         let target = temp.path().join("photo.jpg");
         std::fs::write(&target, b"existing").unwrap();
 
-        let saved = save_upload_stream(&target, stream::iter(vec![chunk("new")]))
+        let saved = save_upload_stream(&target, stream::iter(vec![chunk("new")]), &no_stop())
             .await
             .unwrap();
 
@@ -411,7 +504,8 @@ mod tests {
         let target = temp.path().join("photo.jpg");
         let chunks = stream::iter(vec![chunk("ab")]).chain(stream::pending());
 
-        let upload = save_upload_stream(&target, chunks);
+        let stop = no_stop();
+        let upload = save_upload_stream(&target, chunks, &stop);
         // The share stopped: the upload future is dropped in the middle.
         assert!(
             tokio::time::timeout(std::time::Duration::from_millis(50), upload)
@@ -467,6 +561,8 @@ mod tests {
         let router = build_ftp_router(ShareState {
             share_path: temp.path().to_path_buf(),
             file_hub: None,
+            options: Default::default(),
+            render_html: false,
         });
         let get = |uri: &str| {
             let router = router.clone();
@@ -494,13 +590,128 @@ mod tests {
         assert_eq!(get("/files/.upload-x1.part").await.0, StatusCode::NOT_FOUND);
     }
 
+    async fn send(router: &Router, request: axum::http::Request<axum::body::Body>) -> Response {
+        use tower::ServiceExt;
+        router.clone().oneshot(request).await.unwrap()
+    }
+
+    fn get_request(uri: &str) -> axum::http::Request<axum::body::Body> {
+        axum::http::Request::builder()
+            .uri(uri)
+            .body(axum::body::Body::empty())
+            .unwrap()
+    }
+
+    fn location(response: &Response) -> &str {
+        response.headers()[header::LOCATION].to_str().unwrap()
+    }
+
+    fn web_state(path: &Path) -> ShareState {
+        ShareState {
+            share_path: path.to_path_buf(),
+            file_hub: None,
+            options: Default::default(),
+            render_html: true,
+        }
+    }
+
+    #[tokio::test]
+    async fn web_mode_opens_index_pages_and_never_uploads() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::write(temp.path().join("index.html"), "<p>home</p>").unwrap();
+        std::fs::create_dir(temp.path().join("about us")).unwrap();
+        std::fs::write(temp.path().join("about us").join("index.html"), "<p>a</p>").unwrap();
+        let state = web_state(temp.path());
+        state.options.write().unwrap().allow_upload = true;
+        let router = build_web_router(state);
+
+        let root = send(&router, get_request("/")).await;
+        assert!(root.status().is_redirection());
+        assert_eq!(location(&root), "files/index.html");
+        let page = send(&router, get_request("/files/index.html")).await;
+        assert_eq!(page.status(), StatusCode::OK);
+        assert!(page.headers()[header::CONTENT_DISPOSITION]
+            .to_str()
+            .unwrap()
+            .starts_with("inline;"));
+
+        let folder = send(&router, get_request("/files/about%20us")).await;
+        assert_eq!(location(&folder), "about%20us/index.html");
+        let folder = send(&router, get_request("/files/about%20us/")).await;
+        assert_eq!(location(&folder), "index.html");
+        let top = send(&router, get_request("/files/")).await;
+        assert_eq!(location(&top), "../");
+
+        let (_, listing) = body(send(&router, get_request("/api/list")).await).await;
+        assert!(listing.contains("\"canUpload\":false"), "{listing}");
+        let upload = axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/upload")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        assert_eq!(send(&router, upload).await.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn web_mode_without_index_shows_the_file_list() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::write(temp.path().join("a.html"), "<p>a</p>").unwrap();
+        let router = build_web_router(web_state(temp.path()));
+
+        let (status, page) = body(send(&router, get_request("/")).await).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(page, FTP_HTML);
+    }
+
+    #[tokio::test]
+    async fn ftp_upload_is_off_until_turned_on() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = ShareState {
+            share_path: temp.path().to_path_buf(),
+            file_hub: None,
+            options: Default::default(),
+            render_html: false,
+        };
+        let router = build_ftp_router(state.clone());
+        let upload = || {
+            axum::http::Request::builder()
+                .method("POST")
+                .uri("/api/upload")
+                .header(header::CONTENT_TYPE, "multipart/form-data; boundary=x")
+                .body(axum::body::Body::from(
+                    "--x\r\nContent-Disposition: form-data; name=\"f\"; filename=\"a.txt\"\r\n\r\nhi\r\n--x--\r\n",
+                ))
+                .unwrap()
+        };
+
+        assert_eq!(
+            send(&router, upload()).await.status(),
+            StatusCode::FORBIDDEN
+        );
+        assert!(folder_names(temp.path()).is_empty());
+
+        state.options.write().unwrap().allow_upload = true;
+        assert_eq!(send(&router, upload()).await.status(), StatusCode::OK);
+        assert_eq!(folder_names(temp.path()), ["a.txt"]);
+    }
+
+    async fn body(response: Response) -> (StatusCode, String) {
+        let status = response.status();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, String::from_utf8_lossy(&bytes).into_owned())
+    }
+
     #[tokio::test]
     async fn failed_upload_removes_the_partial_file() {
         let temp = tempfile::tempdir().unwrap();
         let target = temp.path().join("photo.jpg");
         let chunks = stream::iter(vec![chunk("ab"), Err("connection lost".to_string())]);
 
-        assert!(save_upload_stream(&target, chunks).await.is_err());
+        assert!(save_upload_stream(&target, chunks, &no_stop())
+            .await
+            .is_err());
         assert!(folder_names(temp.path()).is_empty());
     }
 
@@ -513,9 +724,13 @@ mod tests {
         std::fs::create_dir_all(&share).unwrap();
         std::os::unix::fs::symlink(&outside, share.join("photo.jpg")).unwrap();
 
-        save_upload_stream(&share.join("photo.jpg"), stream::iter(vec![chunk("new")]))
-            .await
-            .unwrap();
+        save_upload_stream(
+            &share.join("photo.jpg"),
+            stream::iter(vec![chunk("new")]),
+            &no_stop(),
+        )
+        .await
+        .unwrap();
 
         assert!(!outside.exists());
     }

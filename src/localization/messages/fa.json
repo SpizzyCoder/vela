@@ -1238,7 +1238,8 @@
       "createLink": "ایجاد پیوند",
       "open": "باز کردن",
       "openInNewPane": "باز کردن در پنل جدید",
-      "copyAsPath": "کپی به‌عنوان مسیر"
+      "copyAsPath": "کپی به‌عنوان مسیر",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "پیوند نمادین",
@@ -1527,7 +1528,20 @@
     "hubSharedSelectionCount": "{count} فایل انتخاب‌شده",
     "activeShares": "اشتراک‌های فعال: {count}",
     "stopAll": "توقف همه",
-    "copyLink": "کپی پیوند"
+    "copyLink": "کپی پیوند",
+    "failedToChange": "تغییر اشتراک‌گذاری LAN ممکن نشد",
+    "modeWeb": "وب",
+    "modeWebDescription": "نمایش صفحه‌های HTML در مرورگر، بدون اسکریپت",
+    "optionUpload": "بارگذاری",
+    "optionUploadDescription": "بازدیدکنندگان می‌توانند فایل‌ها را در پوشه اشتراکی بارگذاری کنند",
+    "optionHttpsOnly": "فقط HTTPS",
+    "optionHttpsOnlyDescription": "فقط پیوند رمزگذاری‌شده کار می‌کند. مرورگرها درباره گواهی خودامضا هشدار می‌دهند.",
+    "optionStopAfter": "توقف پس از: {time}",
+    "stopNever": "هرگز",
+    "stopHours": "{count} ساعت",
+    "optionPassword": "گذرواژه",
+    "optionPasswordDescription": "مرورگرها آن را می‌پرسند. در HTTP بدون رمزگذاری ارسال می‌شود؛ برای محافظت، «فقط HTTPS» را روشن کنید.",
+    "passwordPlaceholder": "گذرواژه جدید، خالی یعنی بدون گذرواژه"
   },
   "dirSizeHints": {
     "partial": "شمارش ناقص",

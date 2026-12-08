@@ -46,6 +46,7 @@ app with a screenshot (Linux; Windows where it applies).
 | Glyph look for panes: floating panels, pill tab strips, dot on the focused pane, 6 px gutters, drop zones | done | yes |
 | Reorder tabs by touch | done | Unit tests only, with synthetic touch and pointer events (hold then move drags, early move scrolls, second finger ignored). Not checked on a real touch screen: no touch hardware ([decision](DECISIONS.md)). |
 | Middle click closes a tab, middle click on the free space of the tab strip opens a new tab | done | Unit tests only, not yet checked in the running app |
+| Many tabs shrink evenly down to 96 px, then the tab strip scrolls | done | Layout checked in a static copy of the strip (3, 6, 12 tabs), not yet in the running app |
 | Pane minimum 280 x 180 px, the split scrolls when the window is too small | done | yes |
 
 ## M3 File views
@@ -63,6 +64,7 @@ app with a screenshot (Linux; Windows where it applies).
 | Multi-select (click, Shift, Ctrl, box), box selection on by default | done | Linux (isolated X11) in Details, List, Icons and Tiles: click, Ctrl toggle, Shift range, Ctrl+A, box, Shift+arrows. |
 | Keyboard folder navigation: type to filter, Left/Right change folders in Details and List, going up selects the folder you came from, each folder of a tab keeps its selection and scroll | done | Linux (isolated X11) in Details, List and Icons: Right opens, Left and Alt+Up go up with the old folder selected, breadcrumb jumps select the child on the way, Back/Forward restore selection and scroll, typing filters and Enter opens the match, Icons keep Left/Right in the row. |
 | Context menu in Windows order, flat without More, shell extensions at the bottom (empty space with View, Sort by, Group by, Refresh) | done | Linux (isolated X11), Windows VM |
+| Windows app commands in the context menu: each shown once, commands Vela has hidden, apps with an icon in a strip, menu cached per file type and loaded on selection | in progress | Windows: unit tests, real menu not yet checked |
 | Home page (quick access, recent, favourites, banner) | done | Linux (isolated X11), visual check at 1280x800 and 760x600 |
 | Gallery page, live updates for changes in each source's top folder (subfolders need Refresh) | done | Linux (isolated X11), Windows VM |
 | Quick View, global search, tags | wip | Linux (private headless sway on the GPU, 2026-12-07): Quick View for image, PDF and text with Left/Right, global search finds a new file after a rescan (new files wait for the idle rescan, default 60 min, or Rescan drives), tags add (Enter in the tag search creates the typed tag) and filter on the Dashboard. Video and audio on Linux come from a loopback media server (WebKitGTK rejects `asset://` for media): MP4, WebM, MPG and MP3 load, play and seek with real frames in the details pane, and in Quick View MP4, WebM and MP3 show frames and seek. Untested: an MP4 with an audio track that starts by itself (Quick View, details pane autoplay) stops after the first frame in the test session, which has no sound server (MP4 without audio, WebM and MP3 play on); check on a desktop with sound. |
@@ -97,7 +99,7 @@ app with a screenshot (Linux; Windows where it applies).
 | Drag and drop with other apps (Wayland, X11, Windows) | done | Outgoing transfers currently offer copy only. Native pointer checks are pending. |
 | Default file manager (xdg-mime, FileManager1 DBus; Windows) | done | Linux: one setting sets and resets `inode/directory`, installs the user D-Bus activation file and claims FileManager1. Checked in a private session (own HOME, XDG dirs and `dbus-run-session`): ShowFolders, ShowItems and ShowItemProperties work in a running Vela and start it through D-Bus activation when it is closed, ShowItems selects the items, turning it off restores the previous handler and removes the activation file. Windows repairs the current launcher at startup; limits in [DECISIONS](DECISIONS.md). |
 | Windows shortcuts | done | Linux (isolated X11): Backspace, Alt+D, F4, Ctrl+E, F3, Alt+P. Other Explorer keys were already defaults. |
-| LAN sharing | done | Linux: shared a file, a folder (FTP and stream) and two files; curl fetched them; Stop closes both ports, also during a running download. Glyph look in the app and on the served page |
+| LAN sharing | done | Linux: shared a file, a folder (FTP and stream) and two files; curl fetched them; Stop closes both ports, also during a running download. Glyph look in the app and on the served page. Random links, per-share options (upload, HTTPS only, stop after, password) and web mode: covered by tests, check in the running app open |
 | Several LAN shares at once, readable link names, host name `explorer.local` in Settings, neutral share pages | done | Linux (isolated X11): two shares fetched with curl, unknown name 404, stop one keeps the other, Stop all frees the ports. |
 
 ## M6 Release

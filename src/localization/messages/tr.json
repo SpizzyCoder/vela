@@ -1243,7 +1243,8 @@
       "createLink": "Bağlantı oluştur",
       "open": "Aç",
       "openInNewPane": "Yeni bölmede aç",
-      "copyAsPath": "Yol olarak kopyala"
+      "copyAsPath": "Yol olarak kopyala",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "Sembolik bağlantı",
@@ -1527,7 +1528,20 @@
     "hubSharedSelectionCount": "{count} seçili dosya",
     "activeShares": "Etkin paylaşımlar: {count}",
     "stopAll": "Tümünü durdur",
-    "copyLink": "Bağlantıyı kopyala"
+    "copyLink": "Bağlantıyı kopyala",
+    "failedToChange": "LAN paylaşımı değiştirilemedi",
+    "modeWeb": "Web",
+    "modeWebDescription": "HTML sayfalarını tarayıcıda betik olmadan göster",
+    "optionUpload": "Yükleme",
+    "optionUploadDescription": "Ziyaretçiler paylaşılan klasöre dosya yükleyebilir",
+    "optionHttpsOnly": "Yalnızca HTTPS",
+    "optionHttpsOnlyDescription": "Yalnızca şifreli bağlantı çalışır. Tarayıcılar kendinden imzalı sertifika için uyarır.",
+    "optionStopAfter": "Durdur: {time} sonra",
+    "stopNever": "Asla",
+    "stopHours": "{count} sa",
+    "optionPassword": "Parola",
+    "optionPasswordDescription": "Tarayıcılar parolayı sorar. HTTP üzerinden şifresiz gider; korumak için Yalnızca HTTPS seçeneğini açın.",
+    "passwordPlaceholder": "Yeni parola, boş bırakırsanız parola yok"
   },
   "dirSizeHints": {
     "partial": "Kısmi sayım",

@@ -1243,7 +1243,8 @@
       "createLink": "Crea collegamento",
       "open": "Apri",
       "openInNewPane": "Apri in un nuovo riquadro",
-      "copyAsPath": "Copia come percorso"
+      "copyAsPath": "Copia come percorso",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "Collegamento simbolico",
@@ -1527,7 +1528,20 @@
     "hubSharedSelectionCount": "{count} file selezionati",
     "activeShares": "Condivisioni attive: {count}",
     "stopAll": "Interrompi tutte",
-    "copyLink": "Copia link"
+    "copyLink": "Copia link",
+    "failedToChange": "Impossibile modificare la condivisione LAN",
+    "modeWeb": "Web",
+    "modeWebDescription": "Mostra le pagine HTML nel browser, senza script",
+    "optionUpload": "Caricamento",
+    "optionUploadDescription": "I visitatori possono caricare file nella cartella condivisa",
+    "optionHttpsOnly": "Solo HTTPS",
+    "optionHttpsOnlyDescription": "Funziona solo il link cifrato. I browser avvisano del certificato autofirmato.",
+    "optionStopAfter": "Ferma dopo: {time}",
+    "stopNever": "Mai",
+    "stopHours": "{count} h",
+    "optionPassword": "Password",
+    "optionPasswordDescription": "I browser la chiedono. Via HTTP viaggia in chiaro; attiva Solo HTTPS per proteggerla.",
+    "passwordPlaceholder": "Nuova password, vuoto per nessuna"
   },
   "dirSizeHints": {
     "partial": "Conteggio parziale",
