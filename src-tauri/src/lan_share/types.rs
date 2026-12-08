@@ -40,7 +40,7 @@ pub(super) struct ShareOptions {
     pub(super) stop_at: Option<SystemTime>,
     /// Cancelled (and replaced) when upload is turned off; ends the running uploads.
     pub(super) upload_stop: CancellationToken,
-    /// Held while a wrong password waits, so guesses run one after another per share.
+    /// Every password try passes it one after another; a wrong one holds it for a second.
     pub(super) wrong_password_gate: Arc<Mutex<()>>,
 }
 

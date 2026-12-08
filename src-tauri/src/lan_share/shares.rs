@@ -188,8 +188,9 @@ async fn dispatch_to_share(state: &DispatchState, mut request: Request) -> (Resp
     };
     let is_protected = password.is_some();
     // Before the redirect, so the HTTP server does not tell that the share exists.
+    // Answered like an unknown name, without the no-store header, so HTTP tells nothing.
     if https_only && !state.is_https {
-        return (not_found(), is_protected);
+        return (not_found(), false);
     }
     let is_read = matches!(*request.method(), Method::GET | Method::HEAD);
     if !is_read && !is_same_origin(&request, state.is_https) {
@@ -203,14 +204,17 @@ async fn dispatch_to_share(state: &DispatchState, mut request: Request) -> (Resp
         return (redirect, is_protected);
     }
     if let Some(expected) = password {
-        if !has_password(request.headers(), &expected) {
-            if request.headers().contains_key(header::AUTHORIZATION) {
-                // One wrong guess per second and share, also when guesses come in parallel.
-                let _gate = wrong_password_gate.lock().await;
-                tokio::time::sleep(WRONG_PASSWORD_DELAY).await;
-            }
+        if !request.headers().contains_key(header::AUTHORIZATION) {
             return (unauthorized(&share.name), is_protected);
         }
+        // Every try passes the gate one after another; a wrong one holds it for a second. So
+        // parallel guesses run at one per second, and a right guess behind them waits too.
+        let gate = wrong_password_gate.lock().await;
+        if !has_password(request.headers(), &expected) {
+            tokio::time::sleep(WRONG_PASSWORD_DELAY).await;
+            return (unauthorized(&share.name), is_protected);
+        }
+        drop(gate);
     }
 
     let share_uri = match request.uri().query() {
@@ -435,19 +439,46 @@ mod tests {
         (status, String::from_utf8_lossy(&bytes).into_owned())
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn parallel_guesses_wait_one_after_another() {
+        let fixture = fixture();
+        with_options(&fixture, "fotos", |options| {
+            options.password_hash = Some(password_hash("geheim"));
+        });
+        let started = tokio::time::Instant::now();
+        let wrong = get_with(&fixture.router, "/fotos/files/a.txt", Some("falsch"));
+        let right = async {
+            tokio::task::yield_now().await;
+            let response = get_with(&fixture.router, "/fotos/files/a.txt", Some("geheim")).await;
+            (response.status(), started.elapsed())
+        };
+
+        let (wrong, (status, waited)) = tokio::join!(wrong, right);
+
+        assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            waited >= WRONG_PASSWORD_DELAY,
+            "the right guess waited {waited:?}"
+        );
+    }
+
     #[tokio::test]
     async fn https_only_shares_are_hidden_on_http() {
         let fixture = fixture();
         with_options(&fixture, "fotos", |options| options.https_only = true);
+        with_options(&fixture, "fotos", |options| {
+            options.password_hash = Some(password_hash("geheim"));
+        });
         for uri in ["/fotos", "/fotos/", "/fotos/files/a.txt"] {
-            let (status, _) = get(&fixture.router, uri).await;
-            assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+            let hidden = get_with(&fixture.router, uri, None).await;
+            let unknown = get_with(&fixture.router, "/nichts/", None).await;
+            assert_eq!(hidden.status(), StatusCode::NOT_FOUND, "{uri}");
+            assert_eq!(hidden.headers(), unknown.headers(), "{uri}");
         }
         let https = build_share_dispatch_router(fixture.shares.clone(), true);
-        assert_eq!(
-            get(&https, "/fotos/files/a.txt").await,
-            (StatusCode::OK, "file a".to_string())
-        );
+        let response = get_with(&https, "/fotos/files/a.txt", Some("geheim")).await;
+        assert_eq!(response.status(), StatusCode::OK);
     }
 
     #[tokio::test]
