@@ -1239,25 +1239,25 @@ pub fn remap_dir_size_cache(old_path: String, new_path: String) {
 #[tauri::command]
 pub fn invalidate_dir_size_cache(paths: Vec<String>) {
     let mut cache = lock_mutex(&SIZE_CACHE);
+    let mut prefixes = Vec::with_capacity(paths.len());
     for path in paths {
         let normalized = normalize_path(&path);
         cache.pop(&normalized);
-
-        let path_with_slash = if normalized.ends_with('/') {
-            normalized.clone()
+        prefixes.push(if normalized.ends_with('/') {
+            normalized
         } else {
             format!("{normalized}/")
-        };
+        });
+    }
 
-        let keys_to_remove: Vec<String> = cache
-            .iter()
-            .filter(|(key, _)| key.starts_with(&path_with_slash))
-            .map(|(key, _)| key.clone())
-            .collect();
-
-        for key in keys_to_remove {
-            cache.pop(&key);
-        }
+    // One pass over the cache for all paths instead of one pass per path.
+    let keys_to_remove: Vec<String> = cache
+        .iter()
+        .filter(|(key, _)| prefixes.iter().any(|prefix| key.starts_with(prefix)))
+        .map(|(key, _)| key.clone())
+        .collect();
+    for key in keys_to_remove {
+        cache.pop(&key);
     }
 }
 
