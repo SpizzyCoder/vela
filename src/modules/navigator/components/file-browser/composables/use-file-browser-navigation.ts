@@ -174,6 +174,15 @@ export function useFileBrowserNavigation(
   let readGeneration = 0;
   let silentRefreshGeneration = 0;
   let isDisposed = false;
+  // Orders folder reads and watcher events: a read that starts after an event already shows its change.
+  let changeOrder = 0;
+  let lastDirChangeOrder = 0;
+  // The shown listing: when its read started, and whether that read also dropped the cached link data and item counts.
+  let shownReadOrder = 0;
+  let shownReadInvalidatedMetadata = false;
+  // The last folder signal that made the watch below read the shown folder again, and that folder.
+  let handledDirectorySignal: readonly string[] | null = null;
+  let handledDirectorySignalPath = '';
 
   const readDirExistenceOptions: ReadDirOptions = {
     includeShortcutTargets: false,
@@ -260,12 +269,17 @@ export function useFileBrowserNavigation(
   // A change in the watched folder refreshes it; a change of the folder or a parent checks that it still exists.
   function handleDirChange(payload: DirChangePayload) {
     if (payload.watchedPath === watchedPath) {
+      lastDirChangeOrder = ++changeOrder;
+
       if (watcherRefreshTimer) {
         clearTimeout(watcherRefreshTimer);
       }
 
       watcherRefreshTimer = setTimeout(() => {
-        if (currentPath.value && watchedPath === currentPath.value) {
+        // A full read that started after the last event already shows its change.
+        const isShownListingNewer = shownReadInvalidatedMetadata && shownReadOrder > lastDirChangeOrder;
+
+        if (currentPath.value && watchedPath === currentPath.value && !isShownListingNewer) {
           silentRefresh();
         }
 
@@ -428,6 +442,7 @@ export function useFileBrowserNavigation(
       historyIndex?: number;
       invalidateLinkMetadata: boolean;
       updateTabName: boolean;
+      readOrder: number;
     },
   ): void {
     if (options.invalidateLinkMetadata) {
@@ -437,6 +452,8 @@ export function useFileBrowserNavigation(
 
     primeDirectoryMetadataCaches(result, readOptions);
     dirContents.value = result;
+    shownReadOrder = options.readOrder;
+    shownReadInvalidatedMetadata = options.invalidateLinkMetadata;
     currentPath.value = result.path;
     pathInput.value = result.path;
 
@@ -512,8 +529,14 @@ export function useFileBrowserNavigation(
     };
   }
 
-  async function silentRefresh(): Promise<void> {
-    const requestGeneration = ++silentRefreshGeneration;
+  /**
+   * Reads the shown folder again without the loading view.
+   * `directorySignalBefore`: the folder signal from before the caller's operation. When that operation
+   * signalled this folder, the watch on the signal has already started a newer read, so no second one starts.
+   */
+  async function silentRefresh(directorySignalBefore?: readonly string[] | null): Promise<void> {
+    // Counts only refreshes that read: a skipped one must not drop the result of a running read.
+    let requestGeneration = silentRefreshGeneration;
     const startingReadGeneration = readGeneration;
     const startingRenameEpoch = workspacesStore.pathRenameEpoch;
     const refreshPath = currentPath.value;
@@ -523,26 +546,50 @@ export function useFileBrowserNavigation(
       return;
     }
 
+    function isStale(): boolean {
+      const currentTab = tab();
+
+      return isDisposed
+        || requestGeneration !== silentRefreshGeneration
+        || startingReadGeneration !== readGeneration
+        || currentPath.value !== refreshPath
+        || currentTab?.id !== refreshTabId
+        || workspacesStore.pathRenameEpoch !== startingRenameEpoch
+        || Boolean(currentTab && normalizePath(currentTab.path) !== normalizePath(refreshPath));
+    }
+
+    // Watchers of the signals an operation just sent run first. When one of them starts a read,
+    // or a later refresh is asked for, this result would be dropped anyway, so no read starts.
+    await nextTick();
+
+    const latestDirectorySignal = workspacesStore.lastModifiedDirectoryPaths;
+
+    if (
+      isStale()
+      || (
+        directorySignalBefore !== undefined
+        && latestDirectorySignal !== directorySignalBefore
+        && latestDirectorySignal === handledDirectorySignal
+        && handledDirectorySignalPath === refreshPath
+      )
+    ) {
+      return;
+    }
+
+    requestGeneration = ++silentRefreshGeneration;
     isRefreshing.value = true;
 
     try {
       const readOptions = createReadDirOptions(refreshPath);
       const virtualDirectory = buildVirtualDirectoryFromDrives(refreshPath, sharedDrives.value);
+      const readOrder = ++changeOrder;
       const result = virtualDirectory
         ? virtualDirectory
         : await loadDirectoryContents(refreshPath, readOptions);
 
       const currentTab = tab();
 
-      if (
-        isDisposed
-        || requestGeneration !== silentRefreshGeneration
-        || startingReadGeneration !== readGeneration
-        || currentPath.value !== refreshPath
-        || currentTab?.id !== refreshTabId
-        || workspacesStore.pathRenameEpoch !== startingRenameEpoch
-        || (currentTab && normalizePath(currentTab.path) !== normalizePath(refreshPath))
-      ) {
+      if (isStale()) {
         return;
       }
 
@@ -551,6 +598,8 @@ export function useFileBrowserNavigation(
       invalidateDirectoryItemCounts(visibleResult);
       primeDirectoryMetadataCaches(visibleResult, readOptions);
       dirContents.value = visibleResult;
+      shownReadOrder = readOrder;
+      shownReadInvalidatedMetadata = true;
 
       if (currentTab) {
         currentTab.dirEntries = visibleResult.entries;
@@ -559,17 +608,7 @@ export function useFileBrowserNavigation(
       scheduleDirectoryIconPrefetch(visibleResult.entries);
     }
     catch {
-      const currentTab = tab();
-
-      if (
-        isDisposed
-        || requestGeneration !== silentRefreshGeneration
-        || startingReadGeneration !== readGeneration
-        || currentPath.value !== refreshPath
-        || currentTab?.id !== refreshTabId
-        || workspacesStore.pathRenameEpoch !== startingRenameEpoch
-        || (currentTab && normalizePath(currentTab.path) !== normalizePath(refreshPath))
-      ) {
+      if (isStale()) {
         return;
       }
 
@@ -681,6 +720,7 @@ export function useFileBrowserNavigation(
 
     if (cachedContents) {
       dirContents.value = cachedContents;
+      shownReadOrder = 0;
       currentPath.value = cachedContents.path;
       pathInput.value = cachedContents.path;
       isLoading.value = false;
@@ -709,6 +749,7 @@ export function useFileBrowserNavigation(
     try {
       logDirWatcherDiag('readDir loading directory', { path: normalizedPath });
       const readOptions = createReadDirOptions(normalizedPath);
+      const readOrder = ++changeOrder;
       const [result] = await Promise.all([
         loadDirectoryContents(normalizedPath, readOptions),
         stopWatcherPromise,
@@ -723,6 +764,7 @@ export function useFileBrowserNavigation(
         historyIndex,
         invalidateLinkMetadata,
         updateTabName: true,
+        readOrder,
       });
 
       isLoading.value = false;
@@ -981,6 +1023,8 @@ export function useFileBrowserNavigation(
       }
 
       try {
+        handledDirectorySignal = modifiedPaths;
+        handledDirectorySignalPath = currentPath.value;
         await readDir(currentPath.value, false, false, true);
       }
       finally {

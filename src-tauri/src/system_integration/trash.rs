@@ -56,6 +56,9 @@ fn named_trash_entries(paths: &[String]) -> Result<Vec<(String, std::path::PathB
         .iter()
         .filter_map(|path| Path::new(path).file_name())
         .collect();
+    if names.is_empty() {
+        return Ok(Vec::new());
+    }
     platform::entries_named(&names)
 }
 

@@ -279,6 +279,27 @@ describe('user stats restored paths', () => {
     expect(store.favorites.map(item => item.path)).toEqual(['/keep.txt', '/docs/a.txt']);
     expect(store.taggedItems.map(item => item.path)).toEqual(['/docs/sub/b.txt']);
   });
+
+  it('forgets only deleted paths and items below them', async () => {
+    setActivePinia(createPinia());
+    storedValues.clear();
+    const store = useUserStatsStore();
+    await store.init(createStatsBootstrap({
+      ...DEFAULT_USER_STATS,
+      favorites: [
+        createFavorite('/docs'),
+        createFavorite('/docs/sub/a.txt'),
+        createFavorite('/docs-old/a.txt'),
+        createFavorite('/doc'),
+        createFavorite('/media/b.txt'),
+        createFavorite('/media/c.txt'),
+      ],
+    }));
+
+    await store.handlePathsDeleted(['/docs', '/media/b.txt']);
+
+    expect(store.favorites.map(item => item.path)).toEqual(['/docs-old/a.txt', '/doc', '/media/c.txt']);
+  });
 });
 
 describe('user stats moved paths', () => {

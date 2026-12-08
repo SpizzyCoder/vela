@@ -526,16 +526,26 @@ export const useUserStatsStore = defineStore('userStats', () => {
     return true;
   }
 
-  function isPathAffectedByDeletion(path: string | null, deletedPaths: string[]): boolean {
-    if (path == null) return true;
-    return deletedPaths.some(deletedPath =>
-      path === deletedPath || path.startsWith(deletedPath + '/'),
-    );
+  // A path is affected when it is a deleted path or lies below one. Each prefix up to a '/' is looked up once.
+  function createDeletionMatcher(deletedPaths: string[]): (path: string | null) => boolean {
+    const deletedPathSet = new Set(deletedPaths);
+
+    return (path) => {
+      if (path == null || deletedPathSet.has(path)) return true;
+
+      for (let index = path.indexOf('/'); index !== -1; index = path.indexOf('/', index + 1)) {
+        if (deletedPathSet.has(path.slice(0, index))) return true;
+      }
+
+      return false;
+    };
   }
 
   function getItemsUnderPaths(paths: string[]): StoredPathItems {
+    const isPathAffected = createDeletionMatcher(paths);
+
     function isAffected(item: { path: string }) {
-      return isPathAffectedByDeletion(item.path, paths);
+      return isPathAffected(item.path);
     }
 
     return {
@@ -568,20 +578,22 @@ export const useUserStatsStore = defineStore('userStats', () => {
       frequentItems: userStats.value.frequentItems.length,
     };
 
+    const isPathAffected = createDeletionMatcher(paths);
+
     userStats.value.favorites = userStats.value.favorites.filter(
-      item => !isPathAffectedByDeletion(item.path, paths),
+      item => !isPathAffected(item.path),
     );
 
     userStats.value.taggedItems = userStats.value.taggedItems.filter(
-      item => !isPathAffectedByDeletion(item.path, paths),
+      item => !isPathAffected(item.path),
     );
 
     userStats.value.history = userStats.value.history.filter(
-      item => !isPathAffectedByDeletion(item.path, paths),
+      item => !isPathAffected(item.path),
     );
 
     userStats.value.frequentItems = userStats.value.frequentItems.filter(
-      item => !isPathAffectedByDeletion(item.path, paths),
+      item => !isPathAffected(item.path),
     );
 
     const hasChanges

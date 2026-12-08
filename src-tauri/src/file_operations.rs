@@ -1790,8 +1790,34 @@ pub(crate) fn copy_items_impl(
     )
 }
 
+/// Runs a file operation off the main thread, so a slow disk does not freeze the window.
+async fn run_blocking_operation(
+    work: impl FnOnce() -> FileOperationResult + Send + 'static,
+) -> FileOperationResult {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .unwrap_or_else(|error| operation_failed(error.to_string()))
+}
+
 #[tauri::command]
-pub fn copy_items(
+pub async fn copy_items(
+    source_paths: Vec<String>,
+    destination_path: String,
+    conflict_resolution: Option<String>,
+    per_path_resolutions: Option<Vec<PathResolution>>,
+) -> FileOperationResult {
+    run_blocking_operation(move || {
+        copy_items_blocking(
+            source_paths,
+            destination_path,
+            conflict_resolution,
+            per_path_resolutions,
+        )
+    })
+    .await
+}
+
+pub(crate) fn copy_items_blocking(
     source_paths: Vec<String>,
     destination_path: String,
     conflict_resolution: Option<String>,
@@ -2143,7 +2169,7 @@ fn rename_rejected(error: String) -> FileOperationResult {
     }
 }
 
-fn rename_failed(error: String) -> FileOperationResult {
+fn operation_failed(error: String) -> FileOperationResult {
     FileOperationResult {
         success: false,
         error: Some(error),
@@ -2596,7 +2622,7 @@ fn finish_case_only_rename(
     match rename_through_temporary(current, dest, restore_path) {
         Ok(()) => rename_succeeded(),
         Err(failure) => {
-            let mut result = rename_failed(failure.message);
+            let mut result = operation_failed(failure.message);
 
             if let Some(stranded) = failure.stranded_at {
                 result.moved_paths.push(MovedPathPair {
@@ -2625,7 +2651,7 @@ fn rename_case_only(source: &Path, dest: &Path, new_name: &str) -> FileOperation
     let direct_succeeded = fs::rename(source, dest).is_ok();
     let current = if direct_succeeded { dest } else { source };
     let Some(parent) = current.parent() else {
-        return rename_failed("Cannot determine parent directory".to_string());
+        return operation_failed("Cannot determine parent directory".to_string());
     };
     let observed = observe_directory_name(parent, new_name_os);
 
@@ -2646,7 +2672,7 @@ fn rename_without_conflict(source: &Path, dest: &Path, new_name: &str) -> FileOp
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             rename_name_already_exists(new_name)
         }
-        Err(error) => rename_failed(error.to_string()),
+        Err(error) => operation_failed(error.to_string()),
     }
 }
 
@@ -2698,7 +2724,11 @@ fn is_allowed_windows_name(name: &str) -> bool {
 }
 
 #[tauri::command]
-pub fn rename_item(source_path: String, new_name: String) -> FileOperationResult {
+pub async fn rename_item(source_path: String, new_name: String) -> FileOperationResult {
+    run_blocking_operation(move || rename_item_blocking(source_path, new_name)).await
+}
+
+pub(crate) fn rename_item_blocking(source_path: String, new_name: String) -> FileOperationResult {
     let source = Path::new(&source_path);
 
     if let Err(error) = validate_item_name(&new_name) {
@@ -2756,7 +2786,11 @@ pub fn rename_item(source_path: String, new_name: String) -> FileOperationResult
 }
 
 #[tauri::command]
-pub fn delete_items(paths: Vec<String>, use_trash: bool) -> FileOperationResult {
+pub async fn delete_items(paths: Vec<String>, use_trash: bool) -> FileOperationResult {
+    run_blocking_operation(move || delete_items_blocking(paths, use_trash)).await
+}
+
+pub(crate) fn delete_items_blocking(paths: Vec<String>, use_trash: bool) -> FileOperationResult {
     let paths = minimize_delete_paths(paths);
     if paths.is_empty() {
         return FileOperationResult {
@@ -2817,33 +2851,42 @@ pub fn delete_items(paths: Vec<String>, use_trash: bool) -> FileOperationResult 
 }
 
 #[tauri::command]
-pub fn ensure_directory(directory_path: String) -> FileOperationResult {
-    let directory = Path::new(&directory_path);
-
-    match fs::create_dir_all(directory) {
-        Ok(()) => FileOperationResult {
-            success: true,
-            error: None,
-            copied_count: Some(1),
-            failed_count: Some(0),
-            skipped_count: Some(0),
-            moved_paths: Vec::new(),
+pub async fn ensure_directory(directory_path: String) -> FileOperationResult {
+    run_blocking_operation(
+        move || match fs::create_dir_all(Path::new(&directory_path)) {
+            Ok(()) => FileOperationResult {
+                success: true,
+                error: None,
+                copied_count: Some(1),
+                failed_count: Some(0),
+                skipped_count: Some(0),
+                moved_paths: Vec::new(),
+            },
+            Err(error) => FileOperationResult {
+                success: false,
+                error: Some(error.to_string()),
+                copied_count: None,
+                failed_count: Some(1),
+                skipped_count: None,
+                moved_paths: Vec::new(),
+            },
         },
-        Err(error) => FileOperationResult {
-            success: false,
-            error: Some(error.to_string()),
-            copied_count: None,
-            failed_count: Some(1),
-            skipped_count: None,
-            moved_paths: Vec::new(),
-        },
-    }
+    )
+    .await
 }
 
 const CREATE_EXISTS_PREFIX: &str = "Path already exists: ";
 
 #[tauri::command]
-pub fn create_item(
+pub async fn create_item(
+    directory_path: String,
+    name: String,
+    is_directory: bool,
+) -> FileOperationResult {
+    run_blocking_operation(move || create_item_blocking(directory_path, name, is_directory)).await
+}
+
+pub(crate) fn create_item_blocking(
     directory_path: String,
     name: String,
     is_directory: bool,
@@ -2863,7 +2906,8 @@ pub fn create_item(
 
     let directory = Path::new(&directory_path);
 
-    if !directory.exists() {
+    // One stat answers both checks: it fails when nothing is there.
+    let Ok(directory_metadata) = fs::metadata(directory) else {
         return FileOperationResult {
             success: false,
             error: Some(format!("Directory does not exist: {}", directory_path)),
@@ -2872,9 +2916,9 @@ pub fn create_item(
             skipped_count: None,
             moved_paths: Vec::new(),
         };
-    }
+    };
 
-    if !directory.is_dir() {
+    if !directory_metadata.is_dir() {
         return FileOperationResult {
             success: false,
             error: Some(format!("Path is not a directory: {}", directory_path)),
@@ -3184,7 +3228,7 @@ mod tests {
             b"only-destination",
         );
 
-        let result = copy_items(
+        let result = copy_items_blocking(
             vec![source_folder.to_string_lossy().to_string()],
             dest_root.to_string_lossy().to_string(),
             None,
@@ -3221,7 +3265,7 @@ mod tests {
         write_file(&source_folder.join("common.txt"), b"source");
         write_file(&destination_conflict, b"destination");
 
-        let result = copy_items(
+        let result = copy_items_blocking(
             vec![source_folder.to_string_lossy().to_string()],
             dest_root.to_string_lossy().to_string(),
             None,
@@ -3411,7 +3455,7 @@ mod tests {
         let temp = tempdir().unwrap();
         let (parent, containing_folder, source_file) = nested_same_name_file(temp.path());
 
-        let result = copy_items(
+        let result = copy_items_blocking(
             vec![source_file.to_string_lossy().to_string()],
             parent.to_string_lossy().to_string(),
             None,
@@ -3436,7 +3480,7 @@ mod tests {
             Some("replace".to_string()),
             None,
         );
-        let copy_result = copy_items(
+        let copy_result = copy_items_blocking(
             vec![source_file.to_string_lossy().to_string()],
             parent.to_string_lossy().to_string(),
             Some("replace".to_string()),
@@ -3521,7 +3565,7 @@ mod tests {
             return;
         }
 
-        let result = copy_items(
+        let result = copy_items_blocking(
             vec![source_folder.to_string_lossy().to_string()],
             dest_root.to_string_lossy().to_string(),
             None,
@@ -3554,7 +3598,7 @@ mod tests {
             return;
         }
 
-        let result = copy_items(
+        let result = copy_items_blocking(
             vec![source_folder.to_string_lossy().to_string()],
             dest_root.to_string_lossy().to_string(),
             None,
@@ -3579,7 +3623,8 @@ mod tests {
         fs::create_dir_all(folder.join("sub")).unwrap();
 
         for new_name in ["../a.txt", "sub/a.txt", "sub\\a.txt", "..", "."] {
-            let result = rename_item(source.to_string_lossy().to_string(), new_name.to_string());
+            let result =
+                rename_item_blocking(source.to_string_lossy().to_string(), new_name.to_string());
             assert!(!result.success, "{new_name} should be rejected");
         }
 
@@ -3593,7 +3638,8 @@ mod tests {
         let source = temp.path().join("a.txt");
         write_file(&source, b"a");
 
-        let result = rename_item(source.to_string_lossy().to_string(), "C:a.txt".to_string());
+        let result =
+            rename_item_blocking(source.to_string_lossy().to_string(), "C:a.txt".to_string());
 
         assert!(!result.success);
         assert_eq!(read_file(&source), b"a");
@@ -3707,7 +3753,7 @@ mod tests {
             return;
         };
 
-        let result = delete_items(vec![link.to_string_lossy().to_string()], false);
+        let result = delete_items_blocking(vec![link.to_string_lossy().to_string()], false);
 
         assert!(result.success, "{:?}", result.error);
         assert!(!path_entry_exists(&link));
@@ -3724,7 +3770,8 @@ mod tests {
         fs::create_dir_all(&nested_folder).unwrap();
         fs::write(&nested_file, b"keep").unwrap();
 
-        let result = delete_items(vec![backslash_file.to_string_lossy().to_string()], false);
+        let result =
+            delete_items_blocking(vec![backslash_file.to_string_lossy().to_string()], false);
 
         assert!(result.success, "{:?}", result.error);
         assert!(!path_entry_exists(&backslash_file));
@@ -3742,7 +3789,7 @@ mod tests {
         fs::create_dir_all(&copy_destination).unwrap();
         fs::create_dir_all(&move_destination).unwrap();
 
-        let copy_result = copy_items(
+        let copy_result = copy_items_blocking(
             vec![link.to_string_lossy().to_string()],
             copy_destination.to_string_lossy().to_string(),
             None,
@@ -3769,7 +3816,8 @@ mod tests {
             return;
         };
 
-        let result = rename_item(link.to_string_lossy().to_string(), "renamed".to_string());
+        let result =
+            rename_item_blocking(link.to_string_lossy().to_string(), "renamed".to_string());
 
         assert!(result.success, "{:?}", result.error);
         assert!(is_symlink(&link.parent().unwrap().join("renamed")));
@@ -3984,7 +4032,7 @@ mod tests {
         let source = temp.path().join("an example name.txt");
         write_file(&source, b"hello");
 
-        let result = rename_item(
+        let result = rename_item_blocking(
             source.to_string_lossy().to_string(),
             "An Example Name.txt".to_string(),
         );
@@ -4002,7 +4050,8 @@ mod tests {
         let source = temp.path().join("notes");
         write_file(&source.join("inside.txt"), b"inside");
 
-        let result = rename_item(source.to_string_lossy().to_string(), "Notes".to_string());
+        let result =
+            rename_item_blocking(source.to_string_lossy().to_string(), "Notes".to_string());
 
         assert!(result.success, "{:?}", result.error);
         assert_eq!(
@@ -4020,7 +4069,7 @@ mod tests {
         write_file(&source, b"source");
         write_file(&temp.path().join("other.txt"), b"other");
 
-        let result = rename_item(
+        let result = rename_item_blocking(
             source.to_string_lossy().to_string(),
             "other.txt".to_string(),
         );
@@ -4044,7 +4093,8 @@ mod tests {
         let source = temp.path().join("file.txt");
         write_file(&source, b"same");
 
-        let result = rename_item(source.to_string_lossy().to_string(), "file.txt".to_string());
+        let result =
+            rename_item_blocking(source.to_string_lossy().to_string(), "file.txt".to_string());
 
         assert!(!result.success);
         assert_eq!(
@@ -4063,7 +4113,8 @@ mod tests {
         write_file(&source, b"lower");
         write_file(&dest, b"upper");
 
-        let result = rename_item(source.to_string_lossy().to_string(), "File.txt".to_string());
+        let result =
+            rename_item_blocking(source.to_string_lossy().to_string(), "File.txt".to_string());
 
         assert!(!result.success);
         assert_eq!(
@@ -4227,7 +4278,7 @@ mod tests {
         write_file(&destination.join("report.txt"), b"old");
         write_file(&destination.join("report (2).txt"), b"older");
 
-        let result = copy_items(
+        let result = copy_items_blocking(
             vec![source.join("report.txt").to_string_lossy().to_string()],
             destination.to_string_lossy().to_string(),
             Some("auto-rename".to_string()),
@@ -4258,7 +4309,7 @@ mod tests {
             resolution: value.to_string(),
         };
 
-        let result = copy_items(
+        let result = copy_items_blocking(
             ["keep.txt", "replace.txt", "new.txt"]
                 .iter()
                 .map(|name| source.join(name).to_string_lossy().to_string())
@@ -4714,7 +4765,7 @@ mod tests {
         let destination = temp.path().join("destination");
         write_file(&destination.join("report.txt"), b"old");
 
-        let result = copy_items(
+        let result = copy_items_blocking(
             vec![source.to_string_lossy().to_string()],
             destination.to_string_lossy().to_string(),
             Some("replace".to_string()),
@@ -4750,7 +4801,7 @@ mod tests {
             let result = if move_items_too {
                 move_items(sources, destination, None, resolutions)
             } else {
-                copy_items(sources, destination, None, resolutions)
+                copy_items_blocking(sources, destination, None, resolutions)
             };
 
             assert!(!result.success);
@@ -4813,8 +4864,8 @@ mod tests {
         let directory = temp.path().to_string_lossy().to_string();
         write_file(&temp.path().join("New file"), b"");
 
-        let taken = create_item(directory.clone(), "New file".into(), false);
-        let invalid = create_item(directory, "a/b".into(), false);
+        let taken = create_item_blocking(directory.clone(), "New file".into(), false);
+        let invalid = create_item_blocking(directory, "a/b".into(), false);
 
         assert!(taken.error.unwrap().starts_with(CREATE_EXISTS_PREFIX));
         assert!(!invalid.error.unwrap().starts_with(CREATE_EXISTS_PREFIX));
