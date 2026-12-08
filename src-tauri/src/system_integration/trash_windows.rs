@@ -89,13 +89,10 @@ pub(super) fn list_entries() -> Result<Vec<TrashEntry>, String> {
 /// Id and original path of the entries with one of these original names. Unlike
 /// `list_entries`, it reads no sizes.
 pub(super) fn entries_named(names: &[&OsStr]) -> Result<Vec<(String, PathBuf)>, String> {
+    let names: HashSet<OsString> = names.iter().map(|name| name.to_ascii_lowercase()).collect();
     Ok(list()?
         .into_iter()
-        .filter(|item| {
-            names
-                .iter()
-                .any(|name| item.name.eq_ignore_ascii_case(name))
-        })
+        .filter(|item| names.contains(&item.name.to_ascii_lowercase()))
         .map(|item| (id(&item), item.original_path()))
         .collect())
 }

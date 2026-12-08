@@ -2,7 +2,7 @@
 // License: GNU GPLv3 or later. See the license file in the project root for more information.
 // Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -53,22 +53,45 @@ pub fn path_is_descendant_of(child: &str, ancestor: &str) -> bool {
     child.starts_with(&prefix)
 }
 
+/// The paths without duplicates and without paths inside another of them, longest first.
+/// Same result as checking each pair with `path_is_descendant_of`, but each path only looks up
+/// its own parent prefixes.
 pub fn minimize_delete_paths(paths: Vec<String>) -> Vec<String> {
-    let normalized: HashSet<String> = paths
+    let mut unique: Vec<String> = paths
         .into_iter()
         .map(|path| normalize_path(&path))
         .filter(|path| !path.trim().is_empty())
+        .collect::<HashSet<_>>()
+        .into_iter()
         .collect();
-    let normalized: Vec<String> = normalized.into_iter().collect();
-    let mut kept: Vec<String> = Vec::new();
-    for candidate in &normalized {
-        let has_ancestor = normalized
-            .iter()
-            .any(|other| path_is_descendant_of(candidate, other));
-        if !has_ancestor {
-            kept.push(candidate.clone());
+    unique.sort();
+
+    let has_root = unique.iter().any(|path| path == "/");
+    let mut ancestors: HashMap<&str, usize> = HashMap::new();
+    for path in &unique {
+        let trimmed = path.trim_end_matches('/');
+        if path != "/" && !trimmed.is_empty() {
+            *ancestors.entry(trimmed).or_default() += 1;
         }
     }
+
+    let has_ancestor = |path: &str| {
+        if has_root && path.starts_with('/') && path != "/" {
+            return true;
+        }
+        let own_trimmed = path.trim_end_matches('/');
+        path.match_indices('/').any(|(index, _)| {
+            let prefix = &path[..index];
+            let others = ancestors.get(prefix).copied().unwrap_or(0);
+            others > usize::from(prefix == own_trimmed && path != "/")
+        })
+    };
+
+    let mut kept: Vec<String> = unique
+        .iter()
+        .filter(|path| !has_ancestor(path.as_str()))
+        .cloned()
+        .collect();
     kept.sort_by(|left, right| right.len().cmp(&left.len()));
     kept
 }
@@ -431,25 +454,31 @@ fn windows_drive_letter_is_remote(letter: char) -> bool {
     unsafe { GetDriveTypeW(PCWSTR::from_raw(wide.as_ptr())) == DRIVE_REMOTE }
 }
 
-pub fn path_can_use_recycle_bin(path: &str) -> bool {
-    if is_unc_recycle_path(path) {
-        return false;
-    }
-
-    #[cfg(windows)]
-    if let Some(letter) = windows_drive_letter(path) {
-        if windows_drive_letter_is_remote(letter) {
-            return false;
-        }
-    }
-
-    true
+#[cfg(not(windows))]
+fn windows_drive_letter_is_remote(_letter: char) -> bool {
+    false
 }
 
+fn can_use_recycle_bin(path: &str, drive_is_remote: impl FnOnce(char) -> bool) -> bool {
+    !is_unc_recycle_path(path) && !windows_drive_letter(path).is_some_and(drive_is_remote)
+}
+
+pub fn path_can_use_recycle_bin(path: &str) -> bool {
+    can_use_recycle_bin(path, windows_drive_letter_is_remote)
+}
+
+/// Asks the drive type once per drive letter, not once per path.
 pub fn recycle_bin_unavailable_paths(paths: Vec<String>) -> Vec<String> {
+    let mut remote_drives: HashMap<char, bool> = HashMap::new();
     paths
         .into_iter()
-        .filter(|path| !path_can_use_recycle_bin(path))
+        .filter(|path| {
+            !can_use_recycle_bin(path, |letter| {
+                *remote_drives
+                    .entry(letter)
+                    .or_insert_with(|| windows_drive_letter_is_remote(letter))
+            })
+        })
         .collect()
 }
 
@@ -561,6 +590,70 @@ mod path_minimize_tests {
     fn minimize_dedupes() {
         let result = minimize_delete_paths(vec!["/x".to_string(), "/x".to_string()]);
         assert_eq!(result, vec!["/x"]);
+    }
+
+    /// The former pairwise version, to check that the fast one keeps the same paths.
+    fn minimize_pairwise(paths: &[&str]) -> Vec<String> {
+        let unique: std::collections::HashSet<String> = paths
+            .iter()
+            .map(|path| super::normalize_path(path))
+            .filter(|path| !path.trim().is_empty())
+            .collect();
+        let mut kept: Vec<String> = unique
+            .iter()
+            .filter(|candidate| {
+                !unique
+                    .iter()
+                    .any(|other| path_is_descendant_of(candidate, other))
+            })
+            .cloned()
+            .collect();
+        kept.sort();
+        kept
+    }
+
+    #[test]
+    fn minimize_matches_the_pairwise_check() {
+        let cases: &[&[&str]] = &[
+            &["/a", "/a/b", "/a/b/c", "/ab", "/a b", "/b/a"],
+            &["/", "/a", "//", "/a/b"],
+            &["//", "///", "/a"],
+            &["/a/", "/a//", "/a", "/a/b"],
+            &["/a/", "/a/b"],
+            &["C:/", "C:/foo", "C:/foobar", "C:", "D:/x"],
+            &["C:", "C:/"],
+            &["notes.txt", "notes.txt/x", " ", "", "a"],
+            &["/x/y/", "/x/y/z", "/x/yz"],
+        ];
+        for case in cases {
+            let mut fast =
+                minimize_delete_paths(case.iter().map(|path| path.to_string()).collect());
+            fast.sort();
+            assert_eq!(fast, minimize_pairwise(case), "{case:?}");
+        }
+    }
+
+    #[test]
+    fn minimize_returns_longest_first_in_a_stable_order() {
+        let result = minimize_delete_paths(
+            ["/b", "/a", "/ccc", "/a/x/y"]
+                .iter()
+                .map(|path| path.to_string())
+                .collect(),
+        );
+        assert_eq!(result, vec!["/ccc", "/a", "/b"]);
+    }
+
+    #[test]
+    fn minimize_handles_many_paths_quickly() {
+        let mut paths: Vec<String> = (0..20_000)
+            .map(|index| format!("/data/folder{}/file{}", index % 200, index))
+            .collect();
+        paths.extend((0..100).map(|index| format!("/data/folder{}", index)));
+        let started = std::time::Instant::now();
+        let result = minimize_delete_paths(paths);
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        assert_eq!(result.len(), 100 + 10_000);
     }
 }
 

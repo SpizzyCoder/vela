@@ -14,8 +14,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
 use tauri::{AppHandle, Emitter};
-use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::time::Instant;
+
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -136,9 +140,43 @@ fn run_delete_blocking(
     }
 }
 
+/// Passes on at most one progress update per `PROGRESS_INTERVAL`: the newest one. The last
+/// update is always passed on, also when it arrives just before the channel closes.
+async fn throttle_progress<T>(progress_rx: &mut UnboundedReceiver<T>, mut emit: impl FnMut(T)) {
+    let mut pending: Option<T> = None;
+    let mut next_emit = Instant::now();
+    loop {
+        let received = match pending {
+            Some(_) => match tokio::time::timeout_at(next_emit, progress_rx.recv()).await {
+                Ok(received) => received,
+                Err(_) => {
+                    emit(pending.take().expect("pending progress"));
+                    next_emit = Instant::now() + PROGRESS_INTERVAL;
+                    continue;
+                }
+            },
+            None => progress_rx.recv().await,
+        };
+        let Some(progress) = received else {
+            if let Some(progress) = pending.take() {
+                emit(progress);
+            }
+            return;
+        };
+        if Instant::now() >= next_emit {
+            emit(progress);
+            next_emit = Instant::now() + PROGRESS_INTERVAL;
+        } else {
+            pending = Some(progress);
+        }
+    }
+}
+
 #[tauri::command]
-pub fn recycle_bin_unavailable_paths(paths: Vec<String>) -> Vec<String> {
-    crate::utils::recycle_bin_unavailable_paths(paths)
+pub async fn recycle_bin_unavailable_paths(paths: Vec<String>) -> Result<Vec<String>, String> {
+    tokio::task::spawn_blocking(move || crate::utils::recycle_bin_unavailable_paths(paths))
+        .await
+        .map_err(|error| format!("Recycle Bin check failed: {error}"))
 }
 
 /// The trash ids of these paths before the delete, `None` when the trash could not be read;
@@ -247,7 +285,9 @@ pub async fn start_delete_job(
     use_trash: bool,
     job_id: String,
 ) -> Result<(), String> {
-    let paths = minimize_delete_paths(paths);
+    let paths = tokio::task::spawn_blocking(move || minimize_delete_paths(paths))
+        .await
+        .map_err(|error| format!("Delete task failed: {error}"))?;
     if paths.is_empty() {
         return Err("No paths to delete".to_string());
     }
@@ -267,16 +307,20 @@ pub async fn start_delete_job(
     let app_progress = app.clone();
     let job_id_progress = job_id.clone();
     let emit_progress = tokio::spawn(async move {
-        while let Some((percent, detail, processed_count, total_count)) = progress_rx.recv().await {
-            let payload = DeleteJobProgressPayload {
-                job_id: job_id_progress.clone(),
-                percent,
-                detail,
-                processed_count,
-                total_count,
-            };
-            let _ = app_progress.emit("delete-job-progress", &payload);
-        }
+        throttle_progress(
+            &mut progress_rx,
+            |(percent, detail, processed_count, total_count)| {
+                let payload = DeleteJobProgressPayload {
+                    job_id: job_id_progress.clone(),
+                    percent,
+                    detail,
+                    processed_count,
+                    total_count,
+                };
+                let _ = app_progress.emit("delete-job-progress", &payload);
+            },
+        )
+        .await;
     });
 
     let app_done = app.clone();
@@ -406,6 +450,33 @@ mod tests {
             super::select_trashed_items::<trash::TrashItem>(Vec::new(), &[missing], |_| None)
                 .is_err()
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn progress_is_throttled_and_the_last_update_is_always_sent() {
+        use std::sync::Mutex;
+
+        let emitted = Arc::new(Mutex::new(Vec::new()));
+        let (progress_tx, mut progress_rx) = unbounded_channel();
+        let sink = emitted.clone();
+        let throttle = tokio::spawn(async move {
+            super::throttle_progress(&mut progress_rx, |value: u32| {
+                sink.lock().unwrap().push(value)
+            })
+            .await;
+        });
+
+        for value in 1..=3 {
+            progress_tx.send(value).unwrap();
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert_eq!(*emitted.lock().unwrap(), vec![1, 3]);
+
+        progress_tx.send(4).unwrap();
+        progress_tx.send(5).unwrap();
+        drop(progress_tx);
+        throttle.await.unwrap();
+        assert_eq!(*emitted.lock().unwrap(), vec![1, 3, 5]);
     }
 
     #[test]
