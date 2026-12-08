@@ -3,6 +3,16 @@
 All notable changes to Vela are listed here. Each release gets a section with
 the heading format `## [version] - date`.
 
+## [1.0.2] - 2026-12-08
+
+- LAN share links use the address of the network card with the default route.
+  Before, a VirtualBox or other virtual adapter could end up in the link.
+- The IP link is the main link and QR code. Announcing the `.local` name (mDNS)
+  is now a switch in Settings, off by default.
+- "Check for updates now" asks again after 1 minute instead of 10, and no
+  longer gets stuck on an old result.
+- In split view, the files of panes without focus are dimmed.
+
 ## [1.0.1] - 2026-12-08
 
 - LAN shares get random 8-character links instead of the file name. Each share
