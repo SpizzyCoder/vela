@@ -203,16 +203,24 @@ async fn dispatch_to_share(state: &DispatchState, mut request: Request) -> (Resp
         let redirect = Redirect::permanent(&share_url_path(&share.name)).into_response();
         return (redirect, is_protected);
     }
-    if let Some(expected) = password {
+    if is_protected {
         if !request.headers().contains_key(header::AUTHORIZATION) {
             return (unauthorized(&share.name), is_protected);
         }
         // Every try passes the gate one after another; a wrong one holds it for a second. So
         // parallel guesses run at one per second, and a right guess behind them waits too.
         let gate = wrong_password_gate.lock().await;
-        if !has_password(request.headers(), &expected) {
-            tokio::time::sleep(WRONG_PASSWORD_DELAY).await;
-            return (unauthorized(&share.name), is_protected);
+        // Read again: the password may have changed or been removed while this try waited.
+        let expected = share
+            .options
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .password_hash;
+        if let Some(expected) = expected {
+            if !has_password(request.headers(), &expected) {
+                tokio::time::sleep(WRONG_PASSWORD_DELAY).await;
+                return (unauthorized(&share.name), is_protected);
+            }
         }
         drop(gate);
     }
@@ -461,6 +469,30 @@ mod tests {
             waited >= WRONG_PASSWORD_DELAY,
             "the right guess waited {waited:?}"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_try_that_waited_checks_the_current_password() {
+        let fixture = fixture();
+        with_options(&fixture, "fotos", |options| {
+            options.password_hash = Some(password_hash("alt"));
+        });
+        let wrong = get_with(&fixture.router, "/fotos/files/a.txt", Some("falsch"));
+        let old_password = async {
+            tokio::task::yield_now().await;
+            let response = get_with(&fixture.router, "/fotos/files/a.txt", Some("alt"));
+            tokio::pin!(response);
+            // The try waits at the gate; meanwhile the password changes.
+            assert!(futures_util::poll!(&mut response).is_pending());
+            with_options(&fixture, "fotos", |options| {
+                options.password_hash = Some(password_hash("neu"));
+            });
+            response.await.status()
+        };
+
+        let (_, status) = tokio::join!(wrong, old_password);
+
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]
