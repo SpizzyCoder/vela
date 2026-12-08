@@ -666,8 +666,9 @@
     },
     "lanShare": {
       "title": "LAN 共有",
-      "description": "共有は停止するかアプリを閉じるまで動作します。リンクには下のネットワーク名が使われます。",
+      "description": "共有は停止するかアプリを閉じるまで動作します。",
       "hostName": "ネットワーク名",
+      "mdns": "ネットワーク名を公開する (mDNS)",
       "hostNameInvalid": "1〜63 文字の英小文字、数字、ハイフンを使用してください。先頭と末尾にハイフンは使えません。",
       "noShares": "実行中の共有はありません。"
     }
@@ -1514,8 +1515,6 @@
     "notWorkingReasonFirewall": "以前にファイアウォールでこのアプリをブロックした場合は、ネットワークアクセスを許可して LAN 上の他の端末が接続できるようにしてください。",
     "failedToStart": "LAN 共有の開始に失敗しました",
     "stopSharing": "共有を停止",
-    "urlHintDirect": "直接",
-    "secondaryHint": "セカンダリ",
     "toolbarTooltip": "LAN 共有",
     "idleEmptyTitle": "ファイルへのアクセスは許可されていません",
     "idleHint": "ローカルネットワーク上のデバイスに、ファイルとフォルダーへのアクセスを許可できます。",

@@ -49,9 +49,9 @@ mod windows_sessions {
     use std::time::Duration;
 
     use serde::Serialize;
-    use vela_file_dialog_common::{DialogMode, DialogOutcome, DialogRequest, DialogResponse};
     use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
     use tokio::sync::oneshot;
+    use vela_file_dialog_common::{DialogMode, DialogOutcome, DialogRequest, DialogResponse};
 
     use super::{integration, remembered, server, window};
 

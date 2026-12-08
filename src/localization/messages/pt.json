@@ -666,8 +666,9 @@
     },
     "lanShare": {
       "title": "Compartilhamento na LAN",
-      "description": "Os compartilhamentos ficam ativos até você pará-los ou fechar o app. Os links usam o nome de rede abaixo.",
+      "description": "Os compartilhamentos ficam ativos até você pará-los ou fechar o app.",
       "hostName": "Nome de rede",
+      "mdns": "Anunciar o nome de rede (mDNS)",
       "hostNameInvalid": "Use de 1 a 63 letras minúsculas, dígitos ou hifens, sem hífen no início ou no fim.",
       "noShares": "Nenhum compartilhamento ativo."
     }
@@ -1514,8 +1515,6 @@
     "notWorkingReasonFirewall": "Se você bloqueou este aplicativo no firewall antes, permita o acesso à rede para que outros dispositivos na LAN possam se conectar.",
     "failedToStart": "Falha ao iniciar compartilhamento na rede local",
     "stopSharing": "Parar compartilhamento",
-    "urlHintDirect": "Direto",
-    "secondaryHint": "Secundário",
     "toolbarTooltip": "Compartilhamento LAN",
     "idleEmptyTitle": "Acesso aos arquivos não concedido",
     "idleHint": "Você pode permitir que dispositivos na sua rede local acessem seus arquivos e pastas.",

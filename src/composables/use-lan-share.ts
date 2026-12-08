@@ -169,6 +169,7 @@ export function useLanShare() {
           shareMode: mode,
           hubPaths: hubPaths ?? null,
           hostName: userSettingsStore.userSettings.lanShare.hostName,
+          mdns: userSettingsStore.userSettings.lanShare.mdns,
           replaceId: replaceId ?? null,
         });
 
@@ -245,16 +246,19 @@ export function useLanShare() {
     }));
   }
 
-  /** Moves the running shares to the new mDNS name; their links and QR codes change. */
-  function applyLanShareHostName(hostName: string) {
+  /** Moves the running shares to the new mDNS name or turns mDNS on or off; their links change. */
+  function applyLanShareMdns(hostName: string, mdns: boolean) {
     return lanShareStore.enqueue(async () => {
       if (lanShareStore.sessions.length === 0 || !isValidLanShareHostName(hostName)) return;
 
       try {
-        await applyLinks(await invoke<LanShareResult[]>('set_lan_share_host_name', { hostName }));
+        await applyLinks(await invoke<LanShareResult[]>('set_lan_share_mdns', {
+          hostName,
+          mdns,
+        }));
       }
       catch (error) {
-        console.error('Failed to change the LAN share host name:', error);
+        console.error('Failed to change the LAN share network name:', error);
       }
     });
   }
@@ -319,7 +323,7 @@ export function useLanShare() {
     startShareSelectedItems,
     switchLanShareMode,
     setLanShareOptions,
-    applyLanShareHostName,
+    applyLanShareMdns,
     listenForLinkChanges,
     listenForStoppedShares,
     stopShare,

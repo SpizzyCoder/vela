@@ -35,7 +35,10 @@ impl ProcessRunError {
             Self::Cancelled => format!("{} was cancelled", program),
             Self::OutputTooLarge => format!("{} wrote too much output", program),
             Self::CaptureFailed(capture_error) => {
-                format!("Failed to capture the output of {}: {}", program, capture_error)
+                format!(
+                    "Failed to capture the output of {}: {}",
+                    program, capture_error
+                )
             }
             Self::SpawnFailed(run_error) | Self::WaitFailed(run_error) => {
                 format!("Failed to run {}: {}", program, run_error)

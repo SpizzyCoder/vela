@@ -94,8 +94,8 @@ fn build_share_router(
     })
 }
 
-/// Starts the HTTP server, the HTTPS server when TLS works, and the mDNS name.
-async fn start_server(host_name: &str) -> Result<RunningServer, String> {
+/// Starts the HTTP server, the HTTPS server when TLS works, and the mDNS name when `mdns` is on.
+async fn start_server(host_name: &str, mdns: bool) -> Result<RunningServer, String> {
     let local_ip = get_local_ipv4()?;
     let (http_listener, http_port) = bind_available_port(HTTP_DEFAULT_PORT, &[])?;
     let shares = Arc::new(RwLock::new(Vec::new()));
@@ -152,7 +152,9 @@ async fn start_server(host_name: &str) -> Result<RunningServer, String> {
         https_handle,
         https_task,
         tls_config,
-        mdns_daemon: start_mdns(host_name, http_port, local_ip),
+        mdns_daemon: mdns
+            .then(|| start_mdns(host_name, http_port, local_ip))
+            .flatten(),
         host_name: host_name.to_string(),
         link_host: host_name.to_string(),
         local_ip,
@@ -323,6 +325,7 @@ pub async fn start_lan_share(
     share_mode: String,
     hub_paths: Option<Vec<String>>,
     host_name: String,
+    mdns: bool,
     replace_id: Option<String>,
 ) -> Result<LanShareResult, String> {
     check_host_name(&host_name)?;
@@ -345,7 +348,7 @@ pub async fn start_lan_share(
         }
     }
     if server_lock.is_none() {
-        *server_lock = Some(start_server(&host_name).await?);
+        *server_lock = Some(start_server(&host_name, mdns).await?);
     }
     let server = server_lock
         .as_ref()
@@ -492,23 +495,33 @@ pub async fn stop_all_lan_shares() -> Result<(), String> {
     Ok(())
 }
 
-/// Moves the running shares to a new mDNS name and returns their new links.
-pub async fn set_lan_share_host_name(host_name: String) -> Result<Vec<LanShareResult>, String> {
+/// Moves the running shares to a new mDNS name, or turns mDNS on or off, and returns their new
+/// links.
+pub async fn set_lan_share_mdns(
+    host_name: String,
+    mdns: bool,
+) -> Result<Vec<LanShareResult>, String> {
     check_host_name(&host_name)?;
     let mut server_lock = LAN_SERVER.lock().await;
     let Some(server) = server_lock.as_mut() else {
         return Ok(Vec::new());
     };
 
-    if server.host_name != host_name {
+    if server.host_name != host_name || server.mdns_daemon.is_some() != mdns {
         // The certificate first, so no link with the new name is published with the old one.
-        if let Some(config) = &server.tls_config {
-            reload_self_signed_tls(config, server.local_ip, &host_name).await?;
+        // `link_host` also differs after a clash rename (`explorer-2`), which the certificate
+        // followed.
+        if server.link_host != host_name {
+            if let Some(config) = &server.tls_config {
+                reload_self_signed_tls(config, server.local_ip, &host_name).await?;
+            }
         }
         if let Some(daemon) = server.mdns_daemon.take() {
             unregister_mdns(&daemon, &server.host_name);
         }
-        server.mdns_daemon = start_mdns(&host_name, server.http_port, server.local_ip);
+        server.mdns_daemon = mdns
+            .then(|| start_mdns(&host_name, server.http_port, server.local_ip))
+            .flatten();
         server.link_host = host_name.clone();
         server.host_name = host_name;
     }
@@ -623,6 +636,7 @@ mod tests {
                 "stream".into(),
                 None,
                 "explorer".into(),
+                true,
                 None,
             )
         };
@@ -686,6 +700,7 @@ mod tests {
             "ftp".into(),
             None,
             "explorer".into(),
+            true,
             Some(again.id.clone()),
         )
         .await
@@ -702,6 +717,7 @@ mod tests {
             "stream".into(),
             None,
             "explorer".into(),
+            true,
             Some(again.id.clone()),
         )
         .await
@@ -712,6 +728,7 @@ mod tests {
             "ftp".into(),
             None,
             "explorer".into(),
+            true,
             Some(again.id.clone()),
         )
         .await
@@ -728,13 +745,17 @@ mod tests {
             "stream".into(),
             None,
             "explorer".into(),
+            true,
             Some("gone".into()),
         )
         .await;
         assert!(stale.is_err(), "a replace of a stopped share fails");
 
-        let moved = set_lan_share_host_name("office-pc".into()).await.unwrap();
+        let moved = set_lan_share_mdns("office-pc".into(), true).await.unwrap();
         assert_eq!(moved.len(), 3);
+        let quiet = set_lan_share_mdns("office-pc".into(), false).await.unwrap();
+        assert!(quiet.iter().all(|share| share.mdns_address.is_none()));
+        assert!(quiet.iter().all(|share| !share.address.contains(".local")));
 
         // The stop time stops only that share.
         stop_expired_shares(SystemTime::now() + Duration::from_secs(3500)).await;
@@ -763,7 +784,14 @@ mod tests {
             path.to_string_lossy().to_string()
         };
         let start_ftp = |path: String, replace_id: Option<String>| {
-            start_lan_share(path, "ftp".into(), None, "explorer".into(), replace_id)
+            start_lan_share(
+                path,
+                "ftp".into(),
+                None,
+                "explorer".into(),
+                true,
+                replace_id,
+            )
         };
         let old = start_ftp(folder("A"), None).await.unwrap();
         stop_all_lan_shares().await.unwrap();

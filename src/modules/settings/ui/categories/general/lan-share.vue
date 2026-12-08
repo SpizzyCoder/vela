@@ -9,6 +9,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Share2Icon } from '@lucide/vue';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { SettingsItem } from '@/modules/settings';
 import { LanShareList } from '@/modules/lan-share';
 import { useLanShare } from '@/composables/use-lan-share';
@@ -19,11 +20,20 @@ import { isValidLanShareHostName } from '@/utils/lan-share';
 const { t } = useI18n();
 const userSettingsStore = useUserSettingsStore();
 const { sessions } = storeToRefs(useLanShareStore());
-const { applyLanShareHostName } = useLanShare();
+const { applyLanShareMdns } = useLanShare();
 
 const hostName = ref(userSettingsStore.userSettings.lanShare.hostName);
 const mdnsSuffix = '.local';
 const isHostNameValid = computed(() => isValidLanShareHostName(hostName.value));
+const mdns = computed({
+  get: () => userSettingsStore.userSettings.lanShare.mdns,
+  set: async (value: boolean) => {
+    // Queued before the save, so quick toggles reach the backend in click order.
+    const applied = applyLanShareMdns(userSettingsStore.userSettings.lanShare.hostName, value);
+    await userSettingsStore.set('lanShare.mdns', value);
+    await applied;
+  },
+});
 
 /** Saved on Enter or when the field loses focus, so mDNS is not restarted on every key. */
 async function saveHostName() {
@@ -34,7 +44,7 @@ async function saveHostName() {
   }
 
   await userSettingsStore.set('lanShare.hostName', value);
-  await applyLanShareHostName(value);
+  await applyLanShareMdns(value, mdns.value);
 }
 </script>
 
@@ -44,29 +54,47 @@ async function saveHostName() {
     :description="t('settings.lanShare.description')"
     :icon="Share2Icon"
   >
-    <div class="lan-share-settings__host">
-      <label
-        for="lan-share-host-name"
-        class="lan-share-settings__label"
-      >
-        {{ t('settings.lanShare.hostName') }}
-      </label>
-      <div class="lan-share-settings__host-row">
-        <Input
-          id="lan-share-host-name"
-          v-model.trim="hostName"
-          spellcheck="false"
-          maxlength="63"
-          :class="{ 'lan-share-settings__input--error': !isHostNameValid }"
-          @change="saveHostName"
+    <div class="lan-share-settings__controls">
+      <div class="lan-share-settings__toggle">
+        <label
+          for="lan-share-mdns"
+          class="lan-share-settings__toggle-label"
+        >
+          {{ t('settings.lanShare.mdns') }}
+        </label>
+        <Switch
+          id="lan-share-mdns"
+          :model-value="mdns"
+          @update:model-value="mdns = $event"
         />
-        <span class="lan-share-settings__suffix">{{ mdnsSuffix }}</span>
+      </div>
+      <div
+        v-if="mdns"
+        class="lan-share-settings__host"
+      >
+        <label
+          for="lan-share-host-name"
+          class="lan-share-settings__label"
+        >
+          {{ t('settings.lanShare.hostName') }}
+        </label>
+        <div class="lan-share-settings__host-row">
+          <Input
+            id="lan-share-host-name"
+            v-model.trim="hostName"
+            spellcheck="false"
+            maxlength="63"
+            :class="{ 'lan-share-settings__input--error': !isHostNameValid }"
+            @change="saveHostName"
+          />
+          <span class="lan-share-settings__suffix">{{ mdnsSuffix }}</span>
+        </div>
       </div>
     </div>
 
     <template #nested>
       <p
-        v-if="!isHostNameValid"
+        v-if="mdns && !isHostNameValid"
         class="lan-share-settings__error"
       >
         {{ t('settings.lanShare.hostNameInvalid') }}
@@ -86,6 +114,25 @@ async function saveHostName() {
 </template>
 
 <style scoped>
+.lan-share-settings__controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--vela-space-3);
+}
+
+.lan-share-settings__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.lan-share-settings__toggle-label {
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+}
+
 .lan-share-settings__host {
   display: flex;
   flex-direction: column;

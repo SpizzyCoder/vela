@@ -353,9 +353,9 @@ pub fn unpacked(location: &Location, inner: &Path) -> Result<PathBuf, String> {
     if let Ok(mut unpacked) = UNPACKED.lock() {
         let same_entry =
             |entry: &Unpacked| Some(&entry.archive) == key.as_ref() && entry.inner == inner;
-        let found = unpacked
-            .iter()
-            .find(|entry| same_entry(entry) && PlanKey::of(&entry.output).as_ref() == Some(&entry.copy));
+        let found = unpacked.iter().find(|entry| {
+            same_entry(entry) && PlanKey::of(&entry.output).as_ref() == Some(&entry.copy)
+        });
         if let Some(entry) = found {
             return Ok(entry.output.clone());
         }
@@ -388,7 +388,12 @@ pub fn unpacked(location: &Location, inner: &Path) -> Result<PathBuf, String> {
     if let (Some(archive), Some(copy), Ok(mut unpacked)) =
         (key, PlanKey::of(&output), UNPACKED.lock())
     {
-        unpacked.push(Unpacked { archive, inner: inner.to_path_buf(), output: output.clone(), copy });
+        unpacked.push(Unpacked {
+            archive,
+            inner: inner.to_path_buf(),
+            output: output.clone(),
+            copy,
+        });
     }
     Ok(output)
 }
@@ -682,7 +687,10 @@ pub(crate) mod tests {
             file_count: 1,
             dir_count: 0,
         };
-        assert_eq!(folder_totals(&path_in(&zip, "2024/may")), Ok(Some(may_totals)));
+        assert_eq!(
+            folder_totals(&path_in(&zip, "2024/may")),
+            Ok(Some(may_totals))
+        );
         assert_eq!(folder_totals(&temp.path().to_string_lossy()), Ok(None));
     }
 

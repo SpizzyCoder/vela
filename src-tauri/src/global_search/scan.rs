@@ -150,7 +150,9 @@ fn init_search_index(
     cleanup: impl FnOnce(&Path),
 ) -> Result<Option<GlobalSearchStatus>, String> {
     {
-        let state = GLOBAL_SEARCH_STATE.read().map_err(|error| error.to_string())?;
+        let state = GLOBAL_SEARCH_STATE
+            .read()
+            .map_err(|error| error.to_string())?;
         if state.status.is_scan_in_progress {
             return Ok(state.reader.as_ref().map(|_| state.status.clone()));
         }
@@ -406,8 +408,12 @@ struct FullScanSlot {
 }
 
 impl FullScanSlot {
-    fn request(settings: GlobalSearchSettings) -> Result<Option<(Self, GlobalSearchSettings)>, String> {
-        let mut state = GLOBAL_SEARCH_STATE.write().map_err(|error| error.to_string())?;
+    fn request(
+        settings: GlobalSearchSettings,
+    ) -> Result<Option<(Self, GlobalSearchSettings)>, String> {
+        let mut state = GLOBAL_SEARCH_STATE
+            .write()
+            .map_err(|error| error.to_string())?;
         if state.status.is_scan_in_progress {
             state.pending_scan = Some(settings);
             return Ok(None);
@@ -787,13 +793,15 @@ pub async fn global_search_start_scan(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::state::GLOBAL_SEARCH_TEST_LOCK;
+    use super::*;
     use std::sync::atomic::AtomicBool;
     use std::sync::Arc;
     use tempfile::TempDir;
 
-    fn scan_settings(scan_reason: super::super::types::GlobalSearchScanReason) -> GlobalSearchSettings {
+    fn scan_settings(
+        scan_reason: super::super::types::GlobalSearchScanReason,
+    ) -> GlobalSearchSettings {
         GlobalSearchSettings {
             scan_depth: 1,
             ignored_paths: vec![],
@@ -808,10 +816,16 @@ mod tests {
         use super::super::types::GlobalSearchScanReason::*;
         let _test_guard = GLOBAL_SEARCH_TEST_LOCK.lock().unwrap();
         let previous_state = GLOBAL_SEARCH_STATE.read().unwrap().clone();
-        let (mut slot, _) = FullScanSlot::request(scan_settings(Manual)).unwrap().unwrap();
-        assert!(FullScanSlot::request(scan_settings(DriveChange)).unwrap().is_none());
+        let (mut slot, _) = FullScanSlot::request(scan_settings(Manual))
+            .unwrap()
+            .unwrap();
+        assert!(FullScanSlot::request(scan_settings(DriveChange))
+            .unwrap()
+            .is_none());
         global_search_cancel_scan().unwrap();
-        assert!(FullScanSlot::request(scan_settings(SettingsChange)).unwrap().is_none());
+        assert!(FullScanSlot::request(scan_settings(SettingsChange))
+            .unwrap()
+            .is_none());
 
         let next = slot.next(false).unwrap();
         assert_eq!(next.scan_reason, SettingsChange);
@@ -827,8 +841,12 @@ mod tests {
         use super::super::types::GlobalSearchScanReason::*;
         let _test_guard = GLOBAL_SEARCH_TEST_LOCK.lock().unwrap();
         let previous_state = GLOBAL_SEARCH_STATE.read().unwrap().clone();
-        let (mut slot, _) = FullScanSlot::request(scan_settings(Manual)).unwrap().unwrap();
-        assert!(FullScanSlot::request(scan_settings(DriveChange)).unwrap().is_none());
+        let (mut slot, _) = FullScanSlot::request(scan_settings(Manual))
+            .unwrap()
+            .unwrap();
+        assert!(FullScanSlot::request(scan_settings(DriveChange))
+            .unwrap()
+            .is_none());
         global_search_cancel_scan().unwrap();
 
         assert!(slot.next(false).is_none());
@@ -843,7 +861,9 @@ mod tests {
         let previous_state = GLOBAL_SEARCH_STATE.read().unwrap().clone();
 
         let result = catch_unwind(|| {
-            let (_slot, _) = FullScanSlot::request(scan_settings(Manual)).unwrap().unwrap();
+            let (_slot, _) = FullScanSlot::request(scan_settings(Manual))
+                .unwrap()
+                .unwrap();
             let mut state = GLOBAL_SEARCH_STATE.write().unwrap();
             state.status.is_committing = true;
             panic!("scan worker stopped");
@@ -853,7 +873,9 @@ mod tests {
         assert!(!status.is_scan_in_progress);
         assert!(!status.is_committing);
         assert_eq!(status.scan_phase, GlobalSearchScanPhase::Idle);
-        assert!(FullScanSlot::request(scan_settings(Manual)).unwrap().is_some());
+        assert!(FullScanSlot::request(scan_settings(Manual))
+            .unwrap()
+            .is_some());
         *GLOBAL_SEARCH_STATE.write().unwrap() = previous_state;
     }
 
@@ -864,12 +886,16 @@ mod tests {
         let previous_state = GLOBAL_SEARCH_STATE.read().unwrap().clone();
         let temp = TempDir::new().unwrap();
         let (_index, reader, _) = open_or_create_index(&index_dir(temp.path())).unwrap();
-        let (slot, _) = FullScanSlot::request(scan_settings(Manual)).unwrap().unwrap();
-        GLOBAL_SEARCH_STATE.write().unwrap().reader = Some(reader);
-
-        let status = init_search_index(temp.path(), |_| panic!("cannot reinitialize an active scan"))
+        let (slot, _) = FullScanSlot::request(scan_settings(Manual))
             .unwrap()
             .unwrap();
+        GLOBAL_SEARCH_STATE.write().unwrap().reader = Some(reader);
+
+        let status = init_search_index(temp.path(), |_| {
+            panic!("cannot reinitialize an active scan")
+        })
+        .unwrap()
+        .unwrap();
         assert!(status.is_scan_in_progress);
         drop(slot);
         *GLOBAL_SEARCH_STATE.write().unwrap() = previous_state;
@@ -914,9 +940,11 @@ mod tests {
         let base_dir = temp.path();
         let _index_lock = try_lock_index_files(base_dir).unwrap().unwrap();
 
-        assert!(init_search_index(base_dir, |_| panic!("cleanup ran with index files in use"))
-            .unwrap()
-            .is_none());
+        assert!(
+            init_search_index(base_dir, |_| panic!("cleanup ran with index files in use"))
+                .unwrap()
+                .is_none()
+        );
         assert!(!index_dir(base_dir).exists());
     }
 

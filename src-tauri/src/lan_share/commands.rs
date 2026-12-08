@@ -19,6 +19,7 @@ pub async fn start_lan_share(
     share_mode: String,
     hub_paths: Option<Vec<String>>,
     host_name: String,
+    mdns: bool,
     replace_id: Option<String>,
 ) -> Result<LanShareResult, String> {
     let stopped_app = app.clone();
@@ -32,7 +33,7 @@ pub async fn start_lan_share(
             let _ = stopped_app.emit(SHARE_STOPPED_EVENT, &id);
         })
     });
-    server::start_lan_share(path, share_mode, hub_paths, host_name, replace_id).await
+    server::start_lan_share(path, share_mode, hub_paths, host_name, mdns, replace_id).await
 }
 
 #[tauri::command]
@@ -54,6 +55,9 @@ pub async fn stop_all_lan_shares() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn set_lan_share_host_name(host_name: String) -> Result<Vec<LanShareResult>, String> {
-    server::set_lan_share_host_name(host_name).await
+pub async fn set_lan_share_mdns(
+    host_name: String,
+    mdns: bool,
+) -> Result<Vec<LanShareResult>, String> {
+    server::set_lan_share_mdns(host_name, mdns).await
 }

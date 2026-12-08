@@ -505,7 +505,9 @@ fn named_folder_must_be_a_plain_name_and_not_a_link() {
 
 #[test]
 fn plans_stop_on_cancel_and_on_limits() {
-    use super::extract_output::{PlanBuilder, PlannedEntry, MAX_ARCHIVE_ENTRIES, MAX_EXPANDED_BYTES};
+    use super::extract_output::{
+        PlanBuilder, PlannedEntry, MAX_ARCHIVE_ENTRIES, MAX_EXPANDED_BYTES,
+    };
     use super::jobs::{ARCHIVE_ERROR_TOO_LARGE, ARCHIVE_ERROR_TOO_MANY_ENTRIES};
     let entry = |size| PlannedEntry {
         relative_path: PathBuf::from("a"),
@@ -518,7 +520,10 @@ fn plans_stop_on_cancel_and_on_limits() {
 
     let mut huge = PlanBuilder::default();
     huge.push(entry(MAX_EXPANDED_BYTES), None).unwrap();
-    assert_eq!(huge.push(entry(1), None).unwrap_err(), ARCHIVE_ERROR_TOO_LARGE);
+    assert_eq!(
+        huge.push(entry(1), None).unwrap_err(),
+        ARCHIVE_ERROR_TOO_LARGE
+    );
 
     let mut full = PlanBuilder::default();
     for _ in 0..MAX_ARCHIVE_ENTRIES {
@@ -753,7 +758,10 @@ fn tar_sparse_and_contiguous_files_are_extracted() {
     let dest = temp.path().join("dest");
     extract(&tar_path, &dest).unwrap();
     assert_eq!(fs::read(dest.join("contiguous.txt")).unwrap(), b"same");
-    assert_eq!(fs::read(dest.join("sparse.bin")).unwrap(), b"\0\0\0\0\0abc\0\0");
+    assert_eq!(
+        fs::read(dest.join("sparse.bin")).unwrap(),
+        b"\0\0\0\0\0abc\0\0"
+    );
 }
 
 #[test]
@@ -779,7 +787,9 @@ fn tar_metadata_in_front_of_an_entry_is_limited() {
 #[test]
 fn windows_only_accepts_names_windows_can_create() {
     use super::extract_output::is_windows_safe_name;
-    for name in ["a.txt", "CONSOLE", "com0", "COM10", ".hidden", "LPTX", "CONIN", "ü.txt"] {
+    for name in [
+        "a.txt", "CONSOLE", "com0", "COM10", ".hidden", "LPTX", "CONIN", "ü.txt",
+    ] {
         assert!(is_windows_safe_name(name), "{name}");
     }
     for name in [
@@ -863,7 +873,9 @@ fn extracting_a_linked_archive_keeps_the_destination_drive_busy() {
     };
     let _job = JobPaths::register(request.paths().iter().map(String::as_str)).unwrap();
     assert_eq!(
-        Removal::start([target_drive.to_str().unwrap()]).err().as_deref(),
+        Removal::start([target_drive.to_str().unwrap()])
+            .err()
+            .as_deref(),
         Some(DRIVE_BUSY)
     );
 }

@@ -13,19 +13,18 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use sha2::{Digest, Sha256};
 use vela_file_dialog_common::{
     DIALOG_CLSIDS, DLL_FILE_EXTENSION, DLL_FILE_NAME_PREFIX, FILE_DIALOG_DIR_NAME,
     LAUNCH_TARGET_FILE_NAME,
 };
-use sha2::{Digest, Sha256};
 use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
 
 use super::{IntegrationStatus, UnavailableReason};
 use crate::windows_installation;
 
-const DIALOG_DLL_BYTES: &[u8] =
-    include_bytes!(concat!(env!("OUT_DIR"), "/vela_dialog.dll"));
+const DIALOG_DLL_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/vela_dialog.dll"));
 
 pub fn data_directory() -> Option<PathBuf> {
     windows_installation::default_file_manager_data_dir()

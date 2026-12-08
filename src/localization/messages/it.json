@@ -666,8 +666,9 @@
     },
     "lanShare": {
       "title": "Condivisione LAN",
-      "description": "Le condivisioni restano attive finché non le interrompi o chiudi l'app. I loro link usano il nome di rete qui sotto.",
+      "description": "Le condivisioni restano attive finché non le interrompi o chiudi l'app.",
       "hostName": "Nome di rete",
+      "mdns": "Annuncia il nome di rete (mDNS)",
       "hostNameInvalid": "Usa da 1 a 63 lettere minuscole, cifre o trattini, senza trattino all'inizio o alla fine.",
       "noShares": "Nessuna condivisione attiva."
     }
@@ -1514,8 +1515,6 @@
     "notWorkingReasonFirewall": "Se in precedenza hai bloccato questa app nel firewall, consenti l'accesso alla rete così gli altri dispositivi sulla LAN possono connettersi.",
     "failedToStart": "Impossibile avviare la condivisione in rete locale",
     "stopSharing": "Interrompi condivisione",
-    "urlHintDirect": "Diretto",
-    "secondaryHint": "Secondario",
     "toolbarTooltip": "Condivisione LAN",
     "idleEmptyTitle": "Accesso ai file non concesso",
     "idleHint": "Puoi consentire ai dispositivi sulla rete locale di accedere ai tuoi file e cartelle.",

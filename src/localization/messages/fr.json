@@ -666,8 +666,9 @@
     },
     "lanShare": {
       "title": "Partage LAN",
-      "description": "Les partages restent actifs jusqu'à ce que vous les arrêtiez ou fermiez l'application. Leurs liens utilisent le nom réseau ci-dessous.",
+      "description": "Les partages restent actifs jusqu'à ce que vous les arrêtiez ou fermiez l'application.",
       "hostName": "Nom réseau",
+      "mdns": "Annoncer le nom réseau (mDNS)",
       "hostNameInvalid": "Utilisez 1 à 63 lettres minuscules, chiffres ou tirets, sans tiret au début ni à la fin.",
       "noShares": "Aucun partage en cours."
     }
@@ -1514,8 +1515,6 @@
     "notWorkingReasonFirewall": "Si vous avez bloqué cette application dans le pare-feu, autorisez l'accès réseau pour que les autres appareils du LAN puissent se connecter.",
     "failedToStart": "Échec du démarrage du partage en réseau local",
     "stopSharing": "Arrêter le partage",
-    "urlHintDirect": "Direct",
-    "secondaryHint": "Secondaire",
     "toolbarTooltip": "Partage LAN",
     "idleEmptyTitle": "Aucun accès aux fichiers",
     "idleHint": "Vous pouvez permettre aux appareils de votre réseau local d’accéder à vos fichiers et dossiers.",

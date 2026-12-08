@@ -32,7 +32,14 @@ vi.mock('@/components/ui/toaster', () => ({
   ToastStatic: {},
 }));
 vi.mock('@/stores/storage/user-settings', () => ({
-  useUserSettingsStore: () => ({ userSettings: { lanShare: { hostName: mocks.hostName } } }),
+  useUserSettingsStore: () => ({
+    userSettings: {
+      lanShare: {
+        hostName: mocks.hostName,
+        mdns: true,
+      },
+    },
+  }),
 }));
 vi.mock('@/stores/storage/workspaces', () => ({ useWorkspacesStore: () => ({ currentTab: null }) }));
 vi.mock('@/stores/runtime/navigator-selection', () => ({
@@ -111,7 +118,7 @@ function fakeBackend() {
 
     if (command === 'stop_lan_share') running.delete(args.id as string);
     if (command === 'stop_all_lan_shares') running.clear();
-    if (command === 'set_lan_share_host_name') return [...running.keys()].map(id => result(id, args.hostName));
+    if (command === 'set_lan_share_mdns') return [...running.keys()].map(id => result(id, args.hostName));
 
     return undefined;
   });
@@ -135,14 +142,15 @@ describe('useLanShare', () => {
 
     expect(store.sessions.map(session => session.id)).toEqual(['s1', 's2']);
     expect(store.sessions.map(session => lanShareLink(session))).toEqual([
-      'http://explorer.local:55000/fotos/',
-      'http://explorer.local:55000/film.mp4/',
+      'http://192.168.1.5:55000/fotos/',
+      'http://192.168.1.5:55000/film.mp4/',
     ]);
-    expect(store.sessions[1].qrDataUrl).toBe('qr:http://explorer.local:55000/film.mp4/');
+    expect(store.sessions[1].qrDataUrl).toBe('qr:http://192.168.1.5:55000/film.mp4/');
     expect(mocks.invoke).toHaveBeenCalledWith('start_lan_share', expect.objectContaining({
       path: '/tmp/Fotos',
       shareMode: 'ftp',
       hostName: 'explorer',
+      mdns: true,
       replaceId: null,
     }));
     expect(store.isPopoverOpen).toBe(true);
@@ -211,7 +219,7 @@ describe('useLanShare', () => {
       replaceId: 's1',
     }));
     expect(store.sessions.map(session => [session.id, session.mode, lanShareLink(session)])).toEqual([
-      ['s1', 'ftp', 'http://explorer.local:55000/film.mp4/'],
+      ['s1', 'ftp', 'http://192.168.1.5:55000/film.mp4/'],
     ]);
   });
 
@@ -365,7 +373,7 @@ describe('useLanShare', () => {
       httpsOnly: true,
       stopAfterSecs: 3600,
     });
-    expect(session.qrDataUrl).toBe('qr:https://explorer.local:55000/fotos/');
+    expect(session.qrDataUrl).toBe('qr:https://192.168.1.5:55000/fotos/');
     expect(mocks.invoke).toHaveBeenCalledWith('set_lan_share_options', {
       id: 's1',
       options: {
@@ -392,18 +400,21 @@ describe('useLanShare', () => {
 
   it('a new host name updates every running link and QR code', async () => {
     fakeBackend();
-    const { startShare, applyLanShareHostName } = useLanShare();
+    const { startShare, applyLanShareMdns } = useLanShare();
     const store = useLanShareStore();
 
     await startShare([entry('/tmp/a.txt')]);
     await startShare([entry('/tmp/b.txt')]);
-    await applyLanShareHostName('office-pc');
+    await applyLanShareMdns('office-pc', true);
 
     expect(store.sessions.map(session => session.mdnsAddress)).toEqual([
       'http://office-pc.local:55000/a.txt/',
       'http://office-pc.local:55000/b.txt/',
     ]);
-    expect(store.sessions[0].qrDataUrl).toBe('qr:http://office-pc.local:55000/a.txt/');
+    expect(mocks.invoke).toHaveBeenCalledWith('set_lan_share_mdns', {
+      hostName: 'office-pc',
+      mdns: true,
+    });
   });
 
   it('links follow when mDNS renames the host after a name clash', async () => {
@@ -424,8 +435,7 @@ describe('useLanShare', () => {
       }],
     });
 
-    expect(lanShareLink(store.sessions[0])).toBe('http://explorer-2.local:55000/a.txt/');
-    expect(store.sessions[0].qrDataUrl).toBe('qr:http://explorer-2.local:55000/a.txt/');
+    expect(store.sessions[0].mdnsAddress).toBe('http://explorer-2.local:55000/a.txt/');
 
     // A late event with an older state changes nothing.
     await mocks.listeners.get('lan-share-links-changed')!({
@@ -438,7 +448,7 @@ describe('useLanShare', () => {
         revision: 99,
       }],
     });
-    expect(lanShareLink(store.sessions[0])).toBe('http://explorer-2.local:55000/a.txt/');
+    expect(store.sessions[0].mdnsAddress).toBe('http://explorer-2.local:55000/a.txt/');
   });
 
   it('an event that comes before the start answer is not lost', async () => {
@@ -458,7 +468,7 @@ describe('useLanShare', () => {
 
     await startShare([entry('/tmp/a.txt')]);
 
-    expect(lanShareLink(useLanShareStore().sessions[0])).toBe('http://explorer-2.local:55000/a.txt/');
+    expect(useLanShareStore().sessions[0].mdnsAddress).toBe('http://explorer-2.local:55000/a.txt/');
   });
 
   it('checks host names like the backend', () => {

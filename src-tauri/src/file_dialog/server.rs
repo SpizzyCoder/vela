@@ -10,13 +10,13 @@ use std::ffi::c_void;
 use std::os::windows::io::AsRawHandle;
 use std::time::Duration;
 
+use tauri::AppHandle;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use vela_file_dialog_common::{
     current_pipe_name, current_user_sid, decode_message_body, encode_message, message_length,
     DialogRequest, DialogResponse,
 };
-use tauri::AppHandle;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use windows::core::HSTRING;
 use windows::Win32::Foundation::{LocalFree, HANDLE, HLOCAL};
 use windows::Win32::Security::Authorization::{
@@ -103,9 +103,8 @@ async fn serve(app: AppHandle) -> Result<(), String> {
     let name = current_pipe_name()
         .map_err(|error| format!("Failed to name the file dialog pipe: {error}"))?;
     let security = PipeSecurity::for_current_user()?;
-    let mut server = create_instance(&name, &security, true).map_err(|error| {
-        format!("Another Vela already answers file dialogs ({error})")
-    })?;
+    let mut server = create_instance(&name, &security, true)
+        .map_err(|error| format!("Another Vela already answers file dialogs ({error})"))?;
     loop {
         server
             .connect()

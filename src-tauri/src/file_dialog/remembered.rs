@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use vela_file_dialog_common::DialogRequest;
 use tauri::WebviewWindow;
+use vela_file_dialog_common::DialogRequest;
 
 use super::integration::data_directory;
 

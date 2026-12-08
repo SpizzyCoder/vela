@@ -466,10 +466,7 @@ mod tests {
 
     #[test]
     fn exact_name_filter_matches_all_query_tokens() {
-        assert!(matches_exact_name(
-            "exile stone",
-            "Exile by Mira Stone.jpg"
-        ));
+        assert!(matches_exact_name("exile stone", "Exile by Mira Stone.jpg"));
         assert!(!matches_exact_name(
             "exile missing",
             "Exile by Mira Stone.jpg"

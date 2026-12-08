@@ -291,9 +291,7 @@ unsafe fn write_file_contents(
 }
 
 fn staging_root() -> PathBuf {
-    std::env::temp_dir()
-        .join("vela")
-        .join("dropped-files")
+    std::env::temp_dir().join("vela").join("dropped-files")
 }
 
 pub(crate) fn remove_stale_staging_folders() {

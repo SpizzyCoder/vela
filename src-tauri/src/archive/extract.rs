@@ -12,8 +12,8 @@ use crate::file_operations::ConflictItem;
 
 use super::encoding::decode_zip_entry_path_str;
 use super::extract_output::{
-    find_output_conflicts, finish_plan, safe_entry_path, ConflictResolutions, PlanBuilder,
-    EntryWriter, PlannedEntry,
+    find_output_conflicts, finish_plan, safe_entry_path, ConflictResolutions, EntryWriter,
+    PlanBuilder, PlannedEntry,
 };
 use super::format::ArchiveFormat;
 use super::jobs::{ProgressSink, ARCHIVE_ERROR_WRONG_PASSWORD};
@@ -109,7 +109,9 @@ pub struct CancellableReader<'a, R> {
 impl<R: Read> Read for CancellableReader<'_, R> {
     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
         if let Some(progress_sink) = self.sink {
-            progress_sink.check_cancelled().map_err(std::io::Error::other)?;
+            progress_sink
+                .check_cancelled()
+                .map_err(std::io::Error::other)?;
         }
         self.inner.read(buffer)
     }
@@ -603,17 +605,16 @@ mod tests {
             fs::write(extract_dir.join(name), b"old").unwrap();
         }
 
-        let conflicts =
-            list_extract_conflicts(
-                &zip_path,
-                &zip_path,
-                &extract_dir,
-                None,
-                None,
-                RootFolder::Keep,
-                &ProgressSink::for_test().0,
-            )
-            .unwrap();
+        let conflicts = list_extract_conflicts(
+            &zip_path,
+            &zip_path,
+            &extract_dir,
+            None,
+            None,
+            RootFolder::Keep,
+            &ProgressSink::for_test().0,
+        )
+        .unwrap();
         let conflict_names: Vec<&str> = conflicts
             .iter()
             .map(|conflict| conflict.relative_path.as_str())

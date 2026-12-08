@@ -134,7 +134,9 @@ mod tests {
         let file_path = temp_dir.path().join("nested").join("data.bin");
         let path = file_path.to_string_lossy().to_string();
 
-        write_file_binary(path.clone(), vec![1, 2, 3]).await.unwrap();
+        write_file_binary(path.clone(), vec![1, 2, 3])
+            .await
+            .unwrap();
 
         assert_eq!(read_file_binary(path).await.unwrap(), vec![1, 2, 3]);
     }
@@ -143,6 +145,8 @@ mod tests {
     async fn relative_paths_are_rejected() {
         assert!(read_text_preview("note.txt".to_string(), 5).await.is_err());
         assert!(read_file_binary("note.txt".to_string()).await.is_err());
-        assert!(write_file_binary("note.txt".to_string(), vec![1]).await.is_err());
+        assert!(write_file_binary("note.txt".to_string(), vec![1])
+            .await
+            .is_err());
     }
 }

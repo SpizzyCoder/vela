@@ -666,8 +666,9 @@
     },
     "lanShare": {
       "title": "局域网共享",
-      "description": "共享会一直运行，直到你停止它们或关闭应用。链接使用下面的网络名称。",
+      "description": "共享会一直运行，直到你停止它们或关闭应用。",
       "hostName": "网络名称",
+      "mdns": "在网络中公布网络名称 (mDNS)",
       "hostNameInvalid": "请使用 1 到 63 个小写字母、数字或连字符，开头和结尾不能是连字符。",
       "noShares": "没有正在运行的共享。"
     }
@@ -1514,8 +1515,6 @@
     "notWorkingReasonFirewall": "若曾在防火墙中禁止本应用访问网络，请改为允许，以便局域网中的其他设备可以连接。",
     "failedToStart": "无法启动局域网共享",
     "stopSharing": "停止共享",
-    "urlHintDirect": "直连",
-    "secondaryHint": "次要",
     "toolbarTooltip": "局域网共享",
     "idleEmptyTitle": "尚未授予文件访问权限",
     "idleHint": "您可以让局域网中的设备访问您的文件和文件夹。",

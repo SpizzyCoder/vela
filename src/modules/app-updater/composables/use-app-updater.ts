@@ -2,7 +2,7 @@
 // License: GNU GPLv3 or later. See the license file in the project root for more information.
 // Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
-import { ref, computed, markRaw, nextTick } from 'vue';
+import { ref, markRaw, nextTick } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getVersion } from '@tauri-apps/api/app';
@@ -15,7 +15,8 @@ import { toast, ToastStatic, ToastProgress } from '@/components/ui/toaster';
 import { formatBytes } from '@/utils/format-bytes';
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const CHECK_COOLDOWN_MS = 10 * 60 * 1000;
+// GitHub allows 60 unauthenticated requests per hour and caches the feed for 1 minute.
+const CHECK_COOLDOWN_MS = 60 * 1000;
 
 const EMULATE_UPDATE_CHECK_IN_DEV = false;
 const EMULATED_CURRENT_VERSION_FOR_UPDATE_CHECK = '2.0.0';
@@ -92,10 +93,11 @@ export function useAppUpdater() {
   const userSettingsStore = useUserSettingsStore();
   const platformStore = usePlatformStore();
 
-  const isCooldownActive = computed(() => {
+  // A function, not a computed: `Date.now()` is not reactive, so a computed would keep its result.
+  function isCooldownActive() {
     const lastCheckTimestamp = userSettingsStore.userSettings.appUpdates.lastCheckTimestamp;
     return Date.now() - lastCheckTimestamp < CHECK_COOLDOWN_MS;
-  });
+  }
 
   async function persistCheckTimestamp() {
     await userSettingsStore.set('appUpdates.lastCheckTimestamp', Date.now());
@@ -114,7 +116,7 @@ export function useAppUpdater() {
   }
 
   async function checkForUpdates(): Promise<UpdateInfo | null> {
-    if (isCooldownActive.value && !EMULATE_OLDER_INSTALLED_VERSION_FOR_UPDATE_TEST) {
+    if (isCooldownActive() && !EMULATE_OLDER_INSTALLED_VERSION_FOR_UPDATE_TEST) {
       return updateInfo.value;
     }
 
@@ -456,7 +458,6 @@ export function useAppUpdater() {
     updateInfo,
     lastCheckError,
     currentVersion,
-    isCooldownActive,
     isDownloading,
     installedVersion,
     restartApp,
