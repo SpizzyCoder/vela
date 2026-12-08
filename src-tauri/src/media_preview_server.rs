@@ -137,6 +137,7 @@ async fn serve_file(
         tokio::fs::File::from_std(file),
         &registration.path,
         &headers,
+        false,
     )
     .await
 }

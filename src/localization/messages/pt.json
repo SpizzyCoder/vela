@@ -1527,7 +1527,20 @@
     "hubSharedSelectionCount": "{count} arquivos selecionados",
     "activeShares": "Compartilhamentos ativos: {count}",
     "stopAll": "Parar todos",
-    "copyLink": "Copiar link"
+    "copyLink": "Copiar link",
+    "failedToChange": "Não foi possível alterar o compartilhamento LAN",
+    "modeWeb": "Web",
+    "modeWebDescription": "Mostrar páginas HTML no navegador, sem scripts",
+    "optionUpload": "Envio",
+    "optionUploadDescription": "Visitantes podem enviar arquivos para a pasta compartilhada",
+    "optionHttpsOnly": "Somente HTTPS",
+    "optionHttpsOnlyDescription": "Só o link criptografado funciona. Os navegadores avisam sobre o certificado autoassinado.",
+    "optionStopAfter": "Parar após: {time}",
+    "stopNever": "Nunca",
+    "stopHours": "{count} h",
+    "optionPassword": "Senha",
+    "optionPasswordDescription": "Os navegadores pedem a senha. Via HTTP ela trafega sem criptografia; ative Somente HTTPS para protegê-la.",
+    "passwordPlaceholder": "Nova senha, vazio para nenhuma"
   },
   "dirSizeHints": {
     "partial": "Contagem parcial",

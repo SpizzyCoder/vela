@@ -601,6 +601,7 @@ pub fn run() {
             background_sources::download_url_to_path,
             background_sources::copy_files_to_backgrounds,
             lan_share::start_lan_share,
+            lan_share::set_lan_share_options,
             lan_share::stop_lan_share,
             lan_share::stop_all_lan_shares,
             lan_share::set_lan_share_host_name,

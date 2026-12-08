@@ -5,10 +5,12 @@
 use tauri::Emitter;
 
 use super::server;
-use super::types::{LanShareResult, ON_LINKS_CHANGED};
+use super::types::{LanShareOptionsUpdate, LanShareResult, ON_LINKS_CHANGED, ON_SHARE_STOPPED};
 
 /// Event with the new links of all shares after mDNS renamed the host.
 const LINKS_CHANGED_EVENT: &str = "lan-share-links-changed";
+/// Event with the id of a share that stopped at its stop time.
+const SHARE_STOPPED_EVENT: &str = "lan-share-stopped";
 
 #[tauri::command]
 pub async fn start_lan_share(
@@ -19,12 +21,26 @@ pub async fn start_lan_share(
     host_name: String,
     replace_id: Option<String>,
 ) -> Result<LanShareResult, String> {
+    let stopped_app = app.clone();
     ON_LINKS_CHANGED.get_or_init(|| {
         Box::new(move |results| {
             let _ = app.emit(LINKS_CHANGED_EVENT, &results);
         })
     });
+    ON_SHARE_STOPPED.get_or_init(|| {
+        Box::new(move |id| {
+            let _ = stopped_app.emit(SHARE_STOPPED_EVENT, &id);
+        })
+    });
     server::start_lan_share(path, share_mode, hub_paths, host_name, replace_id).await
+}
+
+#[tauri::command]
+pub async fn set_lan_share_options(
+    id: String,
+    options: LanShareOptionsUpdate,
+) -> Result<LanShareResult, String> {
+    server::set_lan_share_options(id, options).await
 }
 
 #[tauri::command]

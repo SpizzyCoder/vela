@@ -174,12 +174,16 @@ function handleToolbarClick(event: MouseEvent) {
   clearToolbarClickSuppression();
 }
 
-const linkChangesUnlisten = useLanShare().listenForLinkChanges();
+const lanShare = useLanShare();
+const lanShareUnlisteners = [lanShare.listenForLinkChanges(), lanShare.listenForStoppedShares()];
 
 onBeforeUnmount(() => {
   finishToolbarDragSession();
   clearToolbarClickSuppression();
-  void linkChangesUnlisten.then(unlisten => unlisten());
+
+  for (const unlisten of lanShareUnlisteners) {
+    void unlisten.then(stop => stop());
+  }
 });
 </script>
 

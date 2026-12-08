@@ -539,7 +539,7 @@ Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
         Shared
       </button>
       <button type="button" class="tab-button" role="tab" id="tabButtonUpload" aria-selected="false"
-        aria-controls="tabPanelUpload" tabindex="-1">
+        aria-controls="tabPanelUpload" tabindex="-1" style="display: none">
         <svg class="tab-button__icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
           aria-hidden="true" focusable="false">
@@ -622,6 +622,7 @@ Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
     tabButtonUpload.addEventListener("click", () => setActiveTab("upload"));
 
     tabButtonShared.addEventListener("keydown", (event) => {
+      if (tabButtonUpload.style.display === "none") return;
       if (event.key === "ArrowRight" || event.key === "ArrowDown") {
         event.preventDefault();
         setActiveTab("upload");
@@ -648,6 +649,10 @@ Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
         allEntries = data.entries;
         if (typeof data.shareName === "string" && data.shareName.length > 0) {
           shareRootLabel = data.shareName;
+        }
+        tabButtonUpload.style.display = data.canUpload ? "" : "none";
+        if (!data.canUpload && tabButtonUpload.getAttribute("aria-selected") === "true") {
+          setActiveTab("shared");
         }
         renderBreadcrumb(data.currentPath, data.canGoUp);
         renderEntries(allEntries);
@@ -708,7 +713,8 @@ Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
             + '<div class="entry-size"></div>'
             + '</div>';
         } else {
-          const fileUrl = apiBase + "/files/" + encodeURIComponent(entryPath);
+          // Each folder is its own URL segment, so relative links in a shown page work.
+          const fileUrl = apiBase + "/files/" + entryPath.split("/").map(encodeURIComponent).join("/");
           html += '<a class="entry" href="' + fileUrl + '" target="_blank">'
             + '<div class="entry-icon">&#128196;</div>'
             + '<div class="entry-name">' + escapeHtml(entry.name) + '</div>'

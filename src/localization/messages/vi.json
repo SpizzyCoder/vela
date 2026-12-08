@@ -1527,7 +1527,20 @@
     "hubSharedSelectionCount": "{count} tệp đã chọn",
     "activeShares": "Chia sẻ đang chạy: {count}",
     "stopAll": "Dừng tất cả",
-    "copyLink": "Sao chép liên kết"
+    "copyLink": "Sao chép liên kết",
+    "failedToChange": "Không thể thay đổi chia sẻ LAN",
+    "modeWeb": "Web",
+    "modeWebDescription": "Hiển thị trang HTML trong trình duyệt, không chạy script",
+    "optionUpload": "Tải lên",
+    "optionUploadDescription": "Khách có thể tải tệp lên thư mục được chia sẻ",
+    "optionHttpsOnly": "Chỉ HTTPS",
+    "optionHttpsOnlyDescription": "Chỉ liên kết mã hóa hoạt động. Trình duyệt sẽ cảnh báo về chứng chỉ tự ký.",
+    "optionStopAfter": "Dừng sau: {time}",
+    "stopNever": "Không bao giờ",
+    "stopHours": "{count} giờ",
+    "optionPassword": "Mật khẩu",
+    "optionPasswordDescription": "Trình duyệt sẽ hỏi mật khẩu. Qua HTTP, mật khẩu không được mã hóa; bật Chỉ HTTPS để bảo vệ.",
+    "passwordPlaceholder": "Mật khẩu mới, để trống nếu không dùng"
   },
   "dirSizeHints": {
     "partial": "Đếm một phần",

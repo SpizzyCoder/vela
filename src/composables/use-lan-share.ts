@@ -8,11 +8,11 @@ import QRCode from 'qrcode';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { toast, ToastStatic } from '@/components/ui/toaster';
-import { useLanShareStore } from '@/stores/runtime/lan-share';
+import { sessionFieldsOf, useLanShareStore } from '@/stores/runtime/lan-share';
 import { useNavigatorSelectionStore } from '@/stores/runtime/navigator-selection';
 import { useUserSettingsStore } from '@/stores/storage/user-settings';
 import { useWorkspacesStore } from '@/stores/storage/workspaces';
-import type { LanShareMode, LanShareResult } from '@/types/lan-share';
+import type { LanShareMode, LanShareOptionsUpdate, LanShareResult } from '@/types/lan-share';
 import type { DirEntry } from '@/types/dir-entry';
 import { isValidLanShareHostName, lanShareLink } from '@/utils/lan-share';
 import { getParentDirectory } from '@/utils/normalize-path';
@@ -64,6 +64,7 @@ function resolveSharePath(entries: DirEntry[]): ResolveShareResult {
 }
 
 const LINKS_CHANGED_EVENT = 'lan-share-links-changed';
+const SHARE_STOPPED_EVENT = 'lan-share-stopped';
 
 function getEffectivePath(path: string, mode: LanShareMode, isFile: boolean): string {
   if (mode === 'ftp' && isFile) {
@@ -173,9 +174,7 @@ export function useLanShare() {
 
         lanShareStore.upsertSession({
           id: result.id,
-          address: result.address,
-          mdnsAddress: result.mdns_address ?? undefined,
-          iosAddress: result.ios_address ?? undefined,
+          ...sessionFieldsOf(result),
           qrDataUrl: lanShareStore.sessions.find(item => item.id === replaceId)?.qrDataUrl ?? null,
           mode,
           sharedPath: hubPaths
@@ -201,7 +200,7 @@ export function useLanShare() {
   async function switchLanShareMode(id: string, newMode: LanShareMode) {
     const session = lanShareStore.sessions.find(item => item.id === id);
     if (!session || session.mode === newMode || lanShareStore.isPending(id)) return;
-    if (session.hubPaths && newMode === 'ftp') return;
+    if (session.hubPaths && newMode !== 'stream') return;
 
     await lanShareStore.whilePending(id, () => startShareWithMode(session.originalPath, newMode, session.isFile, {
       openPopover: false,
@@ -215,9 +214,35 @@ export function useLanShare() {
     await Promise.all(results.map(result => refreshQrCode(result.id)));
   }
 
+  /** Changes the options of a running share; its link stays and running transfers go on. */
+  async function setLanShareOptions(id: string, update: LanShareOptionsUpdate) {
+    if (lanShareStore.isPending(id)) return;
+
+    await lanShareStore.whilePending(id, () => lanShareStore.enqueue(async () => {
+      if (!lanShareStore.sessions.some(item => item.id === id)) return;
+
+      try {
+        await applyLinks([await invoke<LanShareResult>('set_lan_share_options', {
+          id,
+          options: update,
+        })]);
+      }
+      catch (error) {
+        showErrorToast(String(error), 'lanShare.failedToChange');
+      }
+    }));
+  }
+
   /** The backend sends new links when mDNS had to rename the host after a name clash. */
   function listenForLinkChanges() {
     return listen<LanShareResult[]>(LINKS_CHANGED_EVENT, event => applyLinks(event.payload));
+  }
+
+  /** The backend stopped a share at its stop time. */
+  function listenForStoppedShares() {
+    return listen<string>(SHARE_STOPPED_EVENT, event => lanShareStore.enqueue(async () => {
+      lanShareStore.removeSession(event.payload);
+    }));
   }
 
   /** Moves the running shares to the new mDNS name; their links and QR codes change. */
@@ -248,11 +273,11 @@ export function useLanShare() {
     });
   }
 
-  function showErrorToast(errorMessage: string) {
+  function showErrorToast(errorMessage: string, title = 'lanShare.failedToStart') {
     toast.custom(markRaw(ToastStatic), {
       componentProps: {
         data: {
-          title: t('lanShare.failedToStart'),
+          title: t(title),
           description: errorMessage,
         },
       },
@@ -293,8 +318,10 @@ export function useLanShare() {
     startShareCurrentDirectory,
     startShareSelectedItems,
     switchLanShareMode,
+    setLanShareOptions,
     applyLanShareHostName,
     listenForLinkChanges,
+    listenForStoppedShares,
     stopShare,
     stopAllShares,
     copyLanShareAddress,

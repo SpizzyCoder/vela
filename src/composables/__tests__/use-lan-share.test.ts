@@ -58,15 +58,25 @@ function entry(path: string, isDir = false): DirEntry {
  */
 function fakeBackend() {
   const running = new Map<string, string>();
+  const options = new Map<string, Record<string, unknown>>();
   let lastId = 0;
+  let revision = 0;
 
   function result(id: string, hostName: unknown) {
+    const { allowUpload = false, httpsOnly = false, stopAfterSecs = null, password = '' } = options.get(id) ?? {};
+    const scheme = httpsOnly ? 'https' : 'http';
     return {
       id,
       name: running.get(id)!,
-      address: `http://192.168.1.5:55000/${running.get(id)}/`,
-      mdns_address: `http://${hostName}.local:55000/${running.get(id)}/`,
+      address: `${scheme}://192.168.1.5:55000/${running.get(id)}/`,
+      mdns_address: `${scheme}://${hostName}.local:55000/${running.get(id)}/`,
       ios_address: null,
+      revision: ++revision,
+      has_password: password !== '',
+      allow_upload: allowUpload,
+      https_only: httpsOnly,
+      https_available: true,
+      stop_after_secs: stopAfterSecs,
     };
   }
 
@@ -86,6 +96,17 @@ function fakeBackend() {
       const id = `s${++lastId}`;
       running.set(id, name);
       return result(id, args.hostName);
+    }
+
+    if (command === 'set_lan_share_options') {
+      const id = args.id as string;
+      const update = args.options as Record<string, unknown>;
+      options.set(id, {
+        ...options.get(id),
+        ...update,
+        password: update.password ?? options.get(id)?.password,
+      });
+      return result(id, mocks.hostName);
     }
 
     if (command === 'stop_lan_share') running.delete(args.id as string);
@@ -299,6 +320,76 @@ describe('useLanShare', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
+  it('several files cannot switch to web mode', async () => {
+    fakeBackend();
+    const { startShare, switchLanShareMode } = useLanShare();
+
+    await startShare([entry('/tmp/a.jpg'), entry('/tmp/b.jpg')]);
+    mocks.invoke.mockClear();
+    await switchLanShareMode(useLanShareStore().sessions[0].id, 'web');
+
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it('new shares start without password, upload or stop time', async () => {
+    fakeBackend();
+    await useLanShare().startShare([entry('/tmp/fotos', true)]);
+
+    expect(useLanShareStore().sessions[0].options).toEqual({
+      hasPassword: false,
+      allowUpload: false,
+      httpsOnly: false,
+      httpsAvailable: true,
+      stopAfterSecs: null,
+    });
+  });
+
+  it('changing the options keeps the share and moves its link and QR code to HTTPS', async () => {
+    fakeBackend();
+    const { startShare, setLanShareOptions } = useLanShare();
+    const store = useLanShareStore();
+
+    await startShare([entry('/tmp/fotos', true)]);
+    await setLanShareOptions('s1', {
+      allowUpload: true,
+      httpsOnly: true,
+      stopAfterSecs: 3600,
+      password: 'geheim',
+    });
+
+    const [session] = store.sessions;
+    expect(session.id).toBe('s1');
+    expect(session.options).toMatchObject({
+      hasPassword: true,
+      allowUpload: true,
+      httpsOnly: true,
+      stopAfterSecs: 3600,
+    });
+    expect(session.qrDataUrl).toBe('qr:https://explorer.local:55000/fotos/');
+    expect(mocks.invoke).toHaveBeenCalledWith('set_lan_share_options', {
+      id: 's1',
+      options: {
+        allowUpload: true,
+        httpsOnly: true,
+        stopAfterSecs: 3600,
+        password: 'geheim',
+      },
+    });
+  });
+
+  it('a share stopped at its stop time leaves the list', async () => {
+    fakeBackend();
+    const { startShare, listenForStoppedShares } = useLanShare();
+    const store = useLanShareStore();
+
+    await startShare([entry('/tmp/a.txt')]);
+    await startShare([entry('/tmp/b.txt')]);
+    await listenForStoppedShares();
+    await mocks.listeners.get('lan-share-stopped')!({ payload: 's1' });
+
+    expect(store.sessions.map(session => session.id)).toEqual(['s2']);
+  });
+
   it('a new host name updates every running link and QR code', async () => {
     fakeBackend();
     const { startShare, applyLanShareHostName } = useLanShare();
@@ -329,11 +420,45 @@ describe('useLanShare', () => {
         address: 'http://192.168.1.5:55000/a.txt/',
         mdns_address: 'http://explorer-2.local:55000/a.txt/',
         ios_address: null,
+        revision: 100,
       }],
     });
 
     expect(lanShareLink(store.sessions[0])).toBe('http://explorer-2.local:55000/a.txt/');
     expect(store.sessions[0].qrDataUrl).toBe('qr:http://explorer-2.local:55000/a.txt/');
+
+    // A late event with an older state changes nothing.
+    await mocks.listeners.get('lan-share-links-changed')!({
+      payload: [{
+        id: 's1',
+        name: 'a.txt',
+        address: 'http://192.168.1.5:55000/a.txt/',
+        mdns_address: 'http://explorer.local:55000/a.txt/',
+        ios_address: null,
+        revision: 99,
+      }],
+    });
+    expect(lanShareLink(store.sessions[0])).toBe('http://explorer-2.local:55000/a.txt/');
+  });
+
+  it('an event that comes before the start answer is not lost', async () => {
+    fakeBackend();
+    const { startShare, listenForLinkChanges } = useLanShare();
+    await listenForLinkChanges();
+    await mocks.listeners.get('lan-share-links-changed')!({
+      payload: [{
+        id: 's1',
+        name: 'a.txt',
+        address: 'http://192.168.1.5:55000/a.txt/',
+        mdns_address: 'http://explorer-2.local:55000/a.txt/',
+        ios_address: null,
+        revision: 100,
+      }],
+    });
+
+    await startShare([entry('/tmp/a.txt')]);
+
+    expect(lanShareLink(useLanShareStore().sessions[0])).toBe('http://explorer-2.local:55000/a.txt/');
   });
 
   it('checks host names like the backend', () => {

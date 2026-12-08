@@ -4,23 +4,28 @@
 
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
+use std::time::{Duration, SystemTime};
 
 use axum::Router;
 use tokio_util::sync::CancellationToken;
 
-use super::handlers::{build_ftp_router, build_stream_dir_router, build_stream_router};
+use super::handlers::{
+    build_ftp_router, build_stream_dir_router, build_stream_router, build_web_router,
+};
 use super::mdns::{register_mdns, unregister_mdns};
 use super::network::{bind_available_port, format_http_url, format_https_url, get_local_ipv4};
 use super::shares::{
-    base_share_name, build_share_dispatch_router, new_share_id, remove_share, share_url_path,
-    unique_share_name,
+    build_share_dispatch_router, new_share_id, new_share_name, password_hash, remove_share,
+    share_url_path,
 };
 use super::streaming::canonicalize_hub_paths;
 use super::tls::{generate_self_signed_tls, reload_self_signed_tls};
 use super::types::{
-    LanShareResult, RunningServer, Share, ShareState, HTTPS_DEFAULT_PORT, HTTP_DEFAULT_PORT,
-    LAN_SERVER, ON_LINKS_CHANGED, SHUTDOWN_GRACE,
+    LanShareOptionsUpdate, LanShareResult, RunningServer, Share, ShareState, SharedOptions,
+    HTTPS_DEFAULT_PORT, HTTP_DEFAULT_PORT, LAN_SERVER, ON_LINKS_CHANGED, ON_SHARE_STOPPED,
+    SHUTDOWN_GRACE, STOP_CHECK_INTERVAL,
 };
 
 /// Lowercase letters, digits and hyphens, 1 to 63 characters, no hyphen at either end.
@@ -41,13 +46,15 @@ fn check_host_name(host_name: &str) -> Result<(), String> {
     }
 }
 
-/// The router of one share and the base of its link name.
+/// The router of one share; it reads `options` on every request.
 fn build_share_router(
     path: String,
     share_mode: &str,
     hub_paths: Option<Vec<String>>,
-) -> Result<(Router, String), String> {
+    options: SharedOptions,
+) -> Result<Router, String> {
     let hub_paths = hub_paths.filter(|paths| paths.len() >= 2);
+    let render_html = share_mode == "web";
 
     let state = if let Some(paths) = hub_paths {
         if share_mode != "stream" {
@@ -61,6 +68,8 @@ fn build_share_router(
         ShareState {
             share_path,
             file_hub: Some(canonical),
+            options,
+            render_html,
         }
     } else {
         let share_path = PathBuf::from(&path);
@@ -70,21 +79,19 @@ fn build_share_router(
         ShareState {
             share_path,
             file_hub: None,
+            options,
+            render_html,
         }
     };
 
-    let name = match &state.file_hub {
-        Some(files) => base_share_name(&files[0], files.len()),
-        None => base_share_name(&state.share_path, 1),
-    };
     let is_directory = state.share_path.is_dir();
-    let router = match share_mode {
+    Ok(match share_mode {
         "stream" if state.file_hub.is_some() || is_directory => build_stream_dir_router(state),
-        "stream" => build_stream_router(state),
+        "stream" | "web" if !is_directory => build_stream_router(state),
+        "web" => build_web_router(state),
         "ftp" => build_ftp_router(state),
         _ => return Err(format!("Unknown share mode: {share_mode}")),
-    };
-    Ok((router, name))
+    })
 }
 
 /// Starts the HTTP server, the HTTPS server when TLS works, and the mDNS name.
@@ -92,8 +99,8 @@ async fn start_server(host_name: &str) -> Result<RunningServer, String> {
     let local_ip = get_local_ipv4()?;
     let (http_listener, http_port) = bind_available_port(HTTP_DEFAULT_PORT, &[])?;
     let shares = Arc::new(RwLock::new(Vec::new()));
-    let router = build_share_dispatch_router(Arc::clone(&shares));
-    let https_router = router.clone();
+    let router = build_share_dispatch_router(Arc::clone(&shares), false);
+    let https_router = build_share_dispatch_router(Arc::clone(&shares), true);
 
     // axum-server closes open connections when the grace time is over; axum::serve would wait
     // for every running download, so stopping the share could hang.
@@ -152,7 +159,52 @@ async fn start_server(host_name: &str) -> Result<RunningServer, String> {
         http_port,
         https_port,
         shares,
+        stop_checker: start_stop_checker(),
     })
+}
+
+/// Stops shares whose stop time has passed. It compares with the wall clock, so a share also
+/// stops on time after the computer slept.
+fn start_stop_checker() -> CancellationToken {
+    let token = CancellationToken::new();
+    let cancelled = token.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                () = cancelled.cancelled() => return,
+                () = tokio::time::sleep(STOP_CHECK_INTERVAL) => stop_expired_shares(SystemTime::now()).await,
+            }
+        }
+    });
+    token
+}
+
+async fn stop_expired_shares(now: SystemTime) {
+    let mut server_lock = LAN_SERVER.lock().await;
+    let Some(server) = server_lock.as_ref() else {
+        return;
+    };
+    let expired: Vec<String> = server
+        .shares
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .filter(|share| {
+            share
+                .options
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .stop_at
+                .is_some_and(|stop_at| stop_at <= now)
+        })
+        .map(|share| share.id.clone())
+        .collect();
+    for id in expired {
+        stop_share(&mut server_lock, &id).await;
+        if let Some(on_share_stopped) = ON_SHARE_STOPPED.get() {
+            on_share_stopped(id);
+        }
+    }
 }
 
 fn start_mdns(
@@ -223,29 +275,45 @@ async fn follow_mdns_rename(host_name: String, new_host: String) {
     }
 }
 
-fn share_result(server: &RunningServer, id: &str, name: &str) -> LanShareResult {
-    let path = share_url_path(name);
+/// The links and options of a share. With HTTPS only, all links use HTTPS.
+fn share_result(server: &RunningServer, share: &Share) -> LanShareResult {
+    let options = share.options.read().unwrap_or_else(PoisonError::into_inner);
+    let path = share_url_path(&share.name);
+    let ip = server.local_ip.to_string();
     let mdns_host = format!("{}.local", server.link_host);
     let secure_host = if server.mdns_daemon.is_some() {
         mdns_host.clone()
     } else {
-        server.local_ip.to_string()
+        ip.clone()
     };
+    let https_port = server.https_port.filter(|_| options.https_only);
+    let link = |host: &str| match https_port {
+        Some(port) => format_https_url(host, port) + &path,
+        None => format_http_url(host, server.http_port) + &path,
+    };
+    // Results are built under the server lock, so a higher revision is always the newer state.
+    static REVISION: AtomicU64 = AtomicU64::new(0);
     LanShareResult {
-        id: id.to_string(),
-        name: name.to_string(),
-        address: format_http_url(&server.local_ip.to_string(), server.http_port) + &path,
-        mdns_address: server
-            .mdns_daemon
-            .as_ref()
-            .map(|_| format_http_url(&mdns_host, server.http_port) + &path),
+        id: share.id.clone(),
+        name: share.name.clone(),
+        revision: REVISION.fetch_add(1, Ordering::Relaxed) + 1,
+        address: link(&ip),
+        mdns_address: server.mdns_daemon.as_ref().map(|_| link(&mdns_host)),
         ios_address: server
             .https_port
+            .filter(|_| !options.https_only)
             .map(|port| format_https_url(&secure_host, port) + &path),
+        has_password: options.password_hash.is_some(),
+        allow_upload: options.allow_upload,
+        https_only: options.https_only,
+        https_available: server.https_port.is_some(),
+        stop_after_secs: options.stop_after_secs,
     }
 }
 
 const STALE_SHARE: &str = "This share is no longer running";
+/// The stop times the app offers: 1, 8 and 24 hours.
+const STOP_TIMES_SECS: [u64; 3] = [3600, 8 * 3600, 24 * 3600];
 
 /// Adds a share. The servers start with the first share and keep their ports for the next ones.
 /// `replace_id` names a running share that the new one takes over (mode switch); its link name
@@ -258,14 +326,25 @@ pub async fn start_lan_share(
     replace_id: Option<String>,
 ) -> Result<LanShareResult, String> {
     check_host_name(&host_name)?;
-    let (router, base_name) = build_share_router(path, &share_mode, hub_paths)?;
 
     // Held until the share is stored, so a quick stop cannot close the server under it.
     let mut server_lock = LAN_SERVER.lock().await;
-    if server_lock.is_none() {
-        if replace_id.is_some() {
-            return Err(STALE_SHARE.into());
+    // A mode switch keeps the options of the share it replaces; a new share starts with none.
+    let options = match &replace_id {
+        Some(id) => find_options(server_lock.as_ref(), id).ok_or(STALE_SHARE)?,
+        None => SharedOptions::default(),
+    };
+    let router = build_share_router(path, &share_mode, hub_paths, Arc::clone(&options))?;
+    if share_mode != "ftp" {
+        // Only FTP shows the upload switch; leaving FTP turns upload off, so it does not come
+        // back unseen with the next switch to FTP.
+        let mut options = options.write().unwrap_or_else(PoisonError::into_inner);
+        if options.allow_upload {
+            options.allow_upload = false;
+            std::mem::take(&mut options.upload_stop).cancel();
         }
+    }
+    if server_lock.is_none() {
         *server_lock = Some(start_server(&host_name).await?);
     }
     let server = server_lock
@@ -281,36 +360,91 @@ pub async fn start_lan_share(
         name,
         router,
         cancel: CancellationToken::new(),
+        options,
     };
-    let (id, name) = match replace_id {
+    let index = match replace_id {
         // Mode switch: the entry keeps its place, its id and its link name.
         Some(id) => {
             let Some(index) = shares.iter().position(|share| share.id == id) else {
                 return Err(STALE_SHARE.into());
             };
             let name = shares[index].name.clone();
-            let replaced =
-                std::mem::replace(&mut shares[index], new_share(id.clone(), name.clone()));
+            let replaced = std::mem::replace(&mut shares[index], new_share(id, name));
             cancel_after_grace(replaced);
-            (id, name)
+            index
         }
         None => {
-            let id = new_share_id();
-            let name = unique_share_name(&shares, &base_name);
-            shares.push(new_share(id.clone(), name.clone()));
-            (id, name)
+            let name = new_share_name(&shares)?;
+            shares.push(new_share(new_share_id(), name));
+            shares.len() - 1
         }
     };
+    let result = share_result(server, &shares[index]);
     drop(shares);
+    Ok(result)
+}
 
-    Ok(share_result(server, &id, &name))
+fn find_options(server: Option<&RunningServer>, id: &str) -> Option<SharedOptions> {
+    let shares = server?
+        .shares
+        .read()
+        .unwrap_or_else(PoisonError::into_inner);
+    shares
+        .iter()
+        .find(|share| share.id == id)
+        .map(|share| Arc::clone(&share.options))
+}
+
+/// Changes the options of a running share. Its router and running transfers stay; a new stop
+/// time counts from now and only when the stop time itself changed.
+pub async fn set_lan_share_options(
+    id: String,
+    update: LanShareOptionsUpdate,
+) -> Result<LanShareResult, String> {
+    let server_lock = LAN_SERVER.lock().await;
+    let server = server_lock.as_ref().ok_or(STALE_SHARE)?;
+    if update.https_only && server.https_port.is_none() {
+        return Err("HTTPS is not available".into());
+    }
+    if update
+        .stop_after_secs
+        .is_some_and(|secs| !STOP_TIMES_SECS.contains(&secs))
+    {
+        return Err("Unknown stop time".into());
+    }
+    let options = find_options(Some(server), &id).ok_or(STALE_SHARE)?;
+    {
+        let mut options = options.write().unwrap_or_else(PoisonError::into_inner);
+        if options.allow_upload && !update.allow_upload {
+            std::mem::take(&mut options.upload_stop).cancel();
+        }
+        options.allow_upload = update.allow_upload;
+        options.https_only = update.https_only;
+        if options.stop_after_secs != update.stop_after_secs {
+            options.stop_after_secs = update.stop_after_secs;
+            options.stop_at = update
+                .stop_after_secs
+                .map(|secs| SystemTime::now() + Duration::from_secs(secs));
+        }
+        match update.password.as_deref() {
+            None => {}
+            Some("") => options.password_hash = None,
+            Some(password) => options.password_hash = Some(password_hash(password)),
+        }
+    }
+    let shares = server.shares.read().unwrap_or_else(PoisonError::into_inner);
+    let share = shares
+        .iter()
+        .find(|share| share.id == id)
+        .ok_or(STALE_SHARE)?;
+    Ok(share_result(server, share))
 }
 
 fn current_results(server: &RunningServer) -> Vec<LanShareResult> {
     let shares = server.shares.read().unwrap_or_else(PoisonError::into_inner);
     shares
         .iter()
-        .map(|share| share_result(server, &share.id, &share.name))
+        .map(|share| share_result(server, share))
         .collect()
 }
 
@@ -325,8 +459,13 @@ fn cancel_after_grace(share: Share) {
 /// Stops one share. Its running transfers get the grace time; the last share closes the ports.
 pub async fn stop_lan_share(id: &str) -> Result<(), String> {
     let mut server_lock = LAN_SERVER.lock().await;
+    stop_share(&mut server_lock, id).await;
+    Ok(())
+}
+
+async fn stop_share(server_lock: &mut Option<RunningServer>, id: &str) {
     let Some(server) = server_lock.as_ref() else {
-        return Ok(());
+        return;
     };
 
     if let Some(share) = remove_share(&server.shares, id) {
@@ -343,7 +482,6 @@ pub async fn stop_lan_share(id: &str) -> Result<(), String> {
             shut_down(server).await;
         }
     }
-    Ok(())
 }
 
 pub async fn stop_all_lan_shares() -> Result<(), String> {
@@ -379,6 +517,7 @@ pub async fn set_lan_share_host_name(host_name: String) -> Result<Vec<LanShareRe
 }
 
 async fn shut_down(server: RunningServer) {
+    server.stop_checker.cancel();
     server.http_handle.graceful_shutdown(Some(SHUTDOWN_GRACE));
     if let Some(handle) = server.https_handle {
         handle.graceful_shutdown(Some(SHUTDOWN_GRACE));
@@ -502,9 +641,46 @@ mod tests {
         assert_eq!(status(path_b.clone()).await.unwrap(), ok);
         assert_eq!(status("/".into()).await.unwrap(), not_found);
 
-        // The same item again gets a numbered name; a mode switch keeps the name.
+        // The same item again gets its own random name; a mode switch keeps the name.
         let again = start(&file_a).await.unwrap();
-        assert_eq!(again.name, "a.txt-2");
+        assert_ne!(again.name, first.name);
+        assert!(!again.address.contains("a.txt"));
+        let protected = set_lan_share_options(
+            again.id.clone(),
+            LanShareOptionsUpdate {
+                allow_upload: true,
+                https_only: false,
+                stop_after_secs: Some(3600),
+                password: Some("geheim".into()),
+            },
+        )
+        .await
+        .unwrap();
+        assert!(protected.has_password && protected.allow_upload);
+        assert_eq!(protected.address, again.address);
+        let options = |https_only: bool, stop_after_secs: Option<u64>| LanShareOptionsUpdate {
+            allow_upload: true,
+            https_only,
+            stop_after_secs,
+            password: None,
+        };
+        assert!(
+            set_lan_share_options(again.id.clone(), options(false, Some(60)))
+                .await
+                .is_err(),
+            "only the offered stop times"
+        );
+        if protected.https_available {
+            let secure = set_lan_share_options(again.id.clone(), options(true, Some(3600)))
+                .await
+                .unwrap();
+            assert!(secure.address.starts_with("https://"));
+            assert!(secure.mdns_address.unwrap().starts_with("https://"));
+            assert!(secure.ios_address.is_none());
+            set_lan_share_options(again.id.clone(), options(false, Some(3600)))
+                .await
+                .unwrap();
+        }
         let switched = start_lan_share(
             dir.path().to_string_lossy().to_string(),
             "ftp".into(),
@@ -519,11 +695,33 @@ mod tests {
             switched.address, again.address,
             "a mode switch keeps the link"
         );
+        assert!(switched.has_password, "a mode switch keeps the options");
+        assert!(switched.allow_upload, "FTP keeps upload");
+        let streamed = start_lan_share(
+            file_a.to_string_lossy().to_string(),
+            "stream".into(),
+            None,
+            "explorer".into(),
+            Some(again.id.clone()),
+        )
+        .await
+        .unwrap();
+        assert!(!streamed.allow_upload, "leaving FTP turns upload off");
+        let switched = start_lan_share(
+            dir.path().to_string_lossy().to_string(),
+            "ftp".into(),
+            None,
+            "explorer".into(),
+            Some(again.id.clone()),
+        )
+        .await
+        .unwrap();
+        assert!(!switched.allow_upload);
         assert_eq!(
             status(port_and_path(&switched.address).1 + "api/list")
                 .await
                 .unwrap(),
-            ok
+            Some("HTTP/1.1 401 Unauthorized".to_string())
         );
         let stale = start_lan_share(
             file_a.to_string_lossy().to_string(),
@@ -537,7 +735,17 @@ mod tests {
 
         let moved = set_lan_share_host_name("office-pc".into()).await.unwrap();
         assert_eq!(moved.len(), 3);
-        stop_lan_share(&switched.id).await.unwrap();
+
+        // The stop time stops only that share.
+        stop_expired_shares(SystemTime::now() + Duration::from_secs(3500)).await;
+        assert_eq!(
+            current_results(LAN_SERVER.lock().await.as_ref().unwrap()).len(),
+            3
+        );
+        stop_expired_shares(SystemTime::now() + Duration::from_secs(3601)).await;
+        let left = current_results(LAN_SERVER.lock().await.as_ref().unwrap());
+        assert!(left.iter().all(|share| share.id != switched.id));
+        assert_eq!(left.len(), 2);
 
         stop_lan_share(&first.id).await.unwrap();
         assert_eq!(status(path_a).await.unwrap(), not_found);
@@ -560,7 +768,6 @@ mod tests {
         let old = start_ftp(folder("A"), None).await.unwrap();
         stop_all_lan_shares().await.unwrap();
         let new = start_ftp(folder("B"), None).await.unwrap();
-        assert_eq!(new.name, old.name, "the freed name is used again");
         assert_ne!(new.id, old.id);
         assert!(start_ftp(folder("A"), Some(old.id)).await.is_err());
         let (port, path) = port_and_path(&new.address);

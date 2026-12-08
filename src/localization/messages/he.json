@@ -1527,7 +1527,20 @@
     "hubSharedSelectionCount": "{count} קבצים נבחרו",
     "activeShares": "שיתופים פעילים: {count}",
     "stopAll": "עצור הכול",
-    "copyLink": "העתק קישור"
+    "copyLink": "העתק קישור",
+    "failedToChange": "לא ניתן לשנות את השיתוף ברשת המקומית",
+    "modeWeb": "אינטרנט",
+    "modeWebDescription": "הצגת דפי HTML בדפדפן, ללא סקריפטים",
+    "optionUpload": "העלאה",
+    "optionUploadDescription": "מבקרים יכולים להעלות קבצים לתיקייה המשותפת",
+    "optionHttpsOnly": "HTTPS בלבד",
+    "optionHttpsOnlyDescription": "רק הקישור המוצפן עובד. דפדפנים מזהירים מפני האישור בחתימה עצמית.",
+    "optionStopAfter": "עצירה אחרי: {time}",
+    "stopNever": "אף פעם",
+    "stopHours": "{count} ש׳",
+    "optionPassword": "סיסמה",
+    "optionPasswordDescription": "דפדפנים מבקשים אותה. ב-HTTP היא נשלחת ללא הצפנה; הפעילו HTTPS בלבד כדי להגן עליה.",
+    "passwordPlaceholder": "סיסמה חדשה, ריק = ללא"
   },
   "dirSizeHints": {
     "partial": "ספירה חלקית",

@@ -2,74 +2,116 @@
 // License: GNU GPLv3 or later. See the license file in the project root for more information.
 // Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
-use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::PoisonError;
+use std::sync::{Arc, PoisonError};
 
 use axum::body::Body;
 use axum::extract::{Request, State};
-use axum::http::{StatusCode, Uri};
+use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::Router;
+use base64::Engine;
 use futures_util::StreamExt;
+use sha2::{Digest, Sha256};
 use tower::ServiceExt;
 
-use super::types::{Share, ShareList};
+use super::types::{Share, ShareList, WRONG_PASSWORD_DELAY};
 
-const MAX_NAME_CHARS: usize = 60;
+const NAME_CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
+const NAME_LENGTH: usize = 8;
 
-/// Readable link name: lowercase letters, digits, dots and hyphens; German umlauts become
-/// ae, oe, ue, ss; spaces and other characters become one hyphen.
-fn slug(text: &str) -> String {
-    let mut slug = String::new();
-    for char in text.chars().flat_map(char::to_lowercase) {
-        match char {
-            'a'..='z' | '0'..='9' | '.' => slug.push(char),
-            '\u{e4}' => slug.push_str("ae"),
-            '\u{f6}' => slug.push_str("oe"),
-            '\u{fc}' => slug.push_str("ue"),
-            '\u{df}' => slug.push_str("ss"),
-            _ if !slug.ends_with('-') => slug.push('-'),
-            _ => {}
+/// A random link name of 8 lowercase letters and digits that no running share uses. Called
+/// under the write lock of the share list, so two new shares cannot get the same name.
+pub(super) fn new_share_name(shares: &[Share]) -> Result<String, String> {
+    loop {
+        let mut name = String::with_capacity(NAME_LENGTH);
+        while name.len() < NAME_LENGTH {
+            let mut bytes = [0u8; 16];
+            getrandom::fill(&mut bytes).map_err(|err| format!("No random link name: {err}"))?;
+            // Only bytes below 252 (7 * 36): every character is equally likely.
+            for byte in bytes.into_iter().filter(|byte| *byte < 252) {
+                if name.len() < NAME_LENGTH {
+                    name.push(char::from(NAME_CHARS[usize::from(byte) % NAME_CHARS.len()]));
+                }
+            }
+        }
+        if !shares.iter().any(|share| share.name == name) {
+            return Ok(name);
         }
     }
-    let slug: String = slug
-        .trim_matches(['-', '.'])
-        .chars()
-        .take(MAX_NAME_CHARS)
-        .collect();
-    let slug = slug.trim_end_matches(['-', '.']);
-    if slug.is_empty() {
-        "share".to_string()
-    } else {
-        slug.to_string()
-    }
 }
 
-/// The name of the shared item; several files use the first one plus "-and-N-more".
-pub(super) fn base_share_name(path: &Path, file_count: usize) -> String {
-    let file_name = path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let name = slug(&file_name);
-    if file_count > 1 {
-        format!("{name}-and-{}-more", file_count - 1)
-    } else {
-        name
-    }
+pub(super) fn password_hash(password: &str) -> [u8; 32] {
+    Sha256::digest(password.as_bytes()).into()
 }
 
-/// `base`, or `base-2`, `base-3`, ... when a running share already uses it.
-pub(super) fn unique_share_name(shares: &[Share], base: &str) -> String {
-    let is_used = |name: &str| shares.iter().any(|share| share.name == name);
-    if !is_used(base) {
-        return base.to_string();
-    }
-    (2..)
-        .map(|index| format!("{base}-{index}"))
-        .find(|name| !is_used(name))
-        .unwrap_or_else(|| base.to_string())
+/// Basic auth: the user name is ignored, the password must match. Compared as hashes in
+/// constant time.
+fn has_password(headers: &HeaderMap, expected: &[u8; 32]) -> bool {
+    let Some(password) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Basic "))
+        .and_then(|encoded| {
+            base64::engine::general_purpose::STANDARD
+                .decode(encoded.trim())
+                .ok()
+        })
+        .and_then(|decoded| String::from_utf8(decoded).ok())
+        .and_then(|text| {
+            text.split_once(':')
+                .map(|(_, password)| password.to_string())
+        })
+    else {
+        return false;
+    };
+    let given = password_hash(&password);
+    given
+        .iter()
+        .zip(expected)
+        .fold(0u8, |difference, (left, right)| difference | (left ^ right))
+        == 0
+}
+
+/// The realm is the share name: browsers keep one password per realm, so two shares with
+/// different passwords do not overwrite each other.
+fn unauthorized(name: &str) -> Response {
+    (
+        StatusCode::UNAUTHORIZED,
+        [(
+            header::WWW_AUTHENTICATE,
+            format!("Basic realm=\"Vela {name}\", charset=\"UTF-8\""),
+        )],
+        "Password required",
+    )
+        .into_response()
+}
+
+/// A browser sends `Origin` with every upload; one from another site is refused, so a page
+/// elsewhere cannot upload with the password the browser remembers. The own address is the
+/// HTTP/2 authority or the `Host` header.
+fn is_same_origin(request: &Request, is_https: bool) -> bool {
+    let Some(origin) = request.headers().get(header::ORIGIN) else {
+        return true;
+    };
+    let scheme = if is_https { "https" } else { "http" };
+    let origin_host = origin
+        .to_str()
+        .ok()
+        .and_then(|origin| origin.split_once("://"))
+        .filter(|(origin_scheme, _)| *origin_scheme == scheme)
+        .map(|(_, host)| host);
+    let own_host = request
+        .uri()
+        .authority()
+        .map(|authority| authority.as_str())
+        .or_else(|| {
+            request
+                .headers()
+                .get(header::HOST)
+                .and_then(|host| host.to_str().ok())
+        });
+    origin_host.is_some() && origin_host == own_host
 }
 
 pub(super) fn share_url_path(name: &str) -> String {
@@ -93,33 +135,105 @@ pub(super) fn remove_share(shares: &ShareList, id: &str) -> Option<Share> {
     Some(shares.remove(index))
 }
 
-/// The one router of the HTTP and HTTPS servers. Anything outside `/<name>/` is 404.
-pub(super) fn build_share_dispatch_router(shares: ShareList) -> Router {
-    Router::new().fallback(dispatch).with_state(shares)
+#[derive(Clone)]
+struct DispatchState {
+    shares: ShareList,
+    is_https: bool,
+}
+
+/// The router of the HTTP or the HTTPS server. Anything outside `/<name>/` is 404, and so is a
+/// share that allows only HTTPS on the HTTP server.
+pub(super) fn build_share_dispatch_router(shares: ShareList, is_https: bool) -> Router {
+    Router::new()
+        .fallback(dispatch)
+        .with_state(DispatchState { shares, is_https })
 }
 
 fn not_found() -> Response {
     (StatusCode::NOT_FOUND, "Not found").into_response()
 }
 
-async fn dispatch(State(shares): State<ShareList>, mut request: Request) -> Response {
+async fn dispatch(State(state): State<DispatchState>, request: Request) -> Response {
+    let (mut response, is_protected) = dispatch_to_share(&state, request).await;
+    // Every answer, also redirects and password prompts: pages never tell other sites the
+    // secret link, and nothing of a protected share stays in a cache.
+    let headers = response.headers_mut();
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    if is_protected {
+        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
+    response
+}
+
+/// The answer of the share and whether the share has a password.
+async fn dispatch_to_share(state: &DispatchState, mut request: Request) -> (Response, bool) {
     let Some(rest) = request.uri().path().strip_prefix('/') else {
-        return not_found();
+        return (not_found(), false);
     };
     let (name, sub_path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
-    let Some(share) = find_share(&shares, name) else {
-        return not_found();
+    let Some(share) = find_share(&state.shares, name) else {
+        return (not_found(), false);
     };
+    let sub_path = sub_path.to_string();
+    let (https_only, password, wrong_password_gate) = {
+        let options = share.options.read().unwrap_or_else(PoisonError::into_inner);
+        (
+            options.https_only,
+            options.password_hash,
+            Arc::clone(&options.wrong_password_gate),
+        )
+    };
+    let is_protected = password.is_some();
+    // Before the redirect, so the HTTP server does not tell that the share exists.
+    // Answered like an unknown name, without the no-store header, so HTTP tells nothing.
+    if https_only && !state.is_https {
+        return (not_found(), false);
+    }
+    let is_read = matches!(*request.method(), Method::GET | Method::HEAD);
+    if !is_read && !is_same_origin(&request, state.is_https) {
+        let refused = (StatusCode::FORBIDDEN, "Not allowed from another site").into_response();
+        return (refused, is_protected);
+    }
+    // Before the password: the browser keeps the password for the folder of the asking URL,
+    // which then is `/<name>/` and not the whole server.
     if sub_path.is_empty() {
-        return Redirect::permanent(&share_url_path(&share.name)).into_response();
+        let redirect = Redirect::permanent(&share_url_path(&share.name)).into_response();
+        return (redirect, is_protected);
+    }
+    if is_protected {
+        if !request.headers().contains_key(header::AUTHORIZATION) {
+            return (unauthorized(&share.name), is_protected);
+        }
+        // Every try passes the gate one after another; a wrong one holds it for a second. So
+        // parallel guesses run at one per second, and a right guess behind them waits too.
+        let gate = wrong_password_gate.lock().await;
+        // Read again: the options may have changed while this try waited.
+        let (https_only, expected) = {
+            let options = share.options.read().unwrap_or_else(PoisonError::into_inner);
+            (options.https_only, options.password_hash)
+        };
+        if https_only && !state.is_https {
+            return (not_found(), false);
+        }
+        if let Some(expected) = expected {
+            if !has_password(request.headers(), &expected) {
+                tokio::time::sleep(WRONG_PASSWORD_DELAY).await;
+                return (unauthorized(&share.name), is_protected);
+            }
+        }
+        drop(gate);
     }
 
     let share_uri = match request.uri().query() {
         Some(query) => format!("{sub_path}?{query}"),
-        None => sub_path.to_string(),
+        None => sub_path,
     };
     let Ok(share_uri) = share_uri.parse::<Uri>() else {
-        return (StatusCode::BAD_REQUEST, "Invalid path").into_response();
+        let invalid = (StatusCode::BAD_REQUEST, "Invalid path").into_response();
+        return (invalid, is_protected);
     };
     *request.uri_mut() = share_uri;
 
@@ -128,14 +242,17 @@ async fn dispatch(State(shares): State<ShareList>, mut request: Request) -> Resp
             Ok(response) => response,
             Err(never) => match never {},
         },
-        () = share.cancel.cancelled() => return not_found(),
+        () = share.cancel.cancelled() => return (not_found(), is_protected),
     };
 
     let (parts, body) = response.into_parts();
     let body = body
         .into_data_stream()
         .take_until(share.cancel.cancelled_owned());
-    Response::from_parts(parts, Body::from_stream(body))
+    (
+        Response::from_parts(parts, Body::from_stream(body)),
+        is_protected,
+    )
 }
 
 #[cfg(test)]
@@ -147,7 +264,7 @@ mod tests {
     use tokio_util::sync::CancellationToken;
 
     use super::super::handlers::{build_ftp_router, build_stream_router};
-    use super::super::types::ShareState;
+    use super::super::types::{ShareOptions, ShareState};
     use super::*;
 
     fn share(name: &str, router: Router) -> Share {
@@ -156,6 +273,7 @@ mod tests {
             name: name.to_string(),
             router,
             cancel: CancellationToken::new(),
+            options: Default::default(),
         }
     }
 
@@ -163,6 +281,8 @@ mod tests {
         ShareState {
             share_path: path,
             file_hub: None,
+            options: Default::default(),
+            render_html: false,
         }
     }
 
@@ -198,7 +318,7 @@ mod tests {
                 build_stream_router(state(temp.path().join("b.txt"))),
             ),
         ]));
-        let router = build_share_dispatch_router(shares.clone());
+        let router = build_share_dispatch_router(shares.clone(), false);
         Fixture {
             _temp: temp,
             shares,
@@ -207,30 +327,213 @@ mod tests {
     }
 
     #[test]
-    fn names_are_readable_slugs() {
-        let name = |text: &str| base_share_name(Path::new(text), 1);
-        assert_eq!(name("/home/Ferienfotos"), "ferienfotos");
-        assert_eq!(name("/x/Bericht Q3.pdf"), "bericht-q3.pdf");
-        assert_eq!(name("/x/Gr\u{fc}\u{df}e  & K\u{e4}se_2"), "gruesse-kaese-2");
-        assert_eq!(name("/x/..hidden.."), "hidden");
-        assert_eq!(name("/x/\u{65e5}\u{672c}"), "share");
-        assert_eq!(name("/"), "share");
+    fn names_are_random_and_unique() {
+        let router = Router::new();
+        let mut shares: Vec<Share> = Vec::new();
+        for _ in 0..200 {
+            let name = new_share_name(&shares).unwrap();
+            assert_eq!(name.len(), NAME_LENGTH);
+            assert!(
+                name.bytes().all(|byte| NAME_CHARS.contains(&byte)),
+                "{name}"
+            );
+            assert!(shares.iter().all(|share| share.name != name));
+            shares.push(share(&name, router.clone()));
+        }
+    }
+
+    fn with_options(fixture: &Fixture, name: &str, change: impl FnOnce(&mut ShareOptions)) {
+        let share = find_share(&fixture.shares, name).unwrap();
+        change(&mut share.options.write().unwrap());
+    }
+
+    async fn get_with(router: &Router, uri: &str, password: Option<&str>) -> Response {
+        let mut request = Request::builder().uri(uri);
+        if let Some(password) = password {
+            let encoded =
+                base64::engine::general_purpose::STANDARD.encode(format!("any:{password}"));
+            request = request.header(header::AUTHORIZATION, format!("Basic {encoded}"));
+        }
+        router
+            .clone()
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_password_protects_the_share_only() {
+        let fixture = fixture();
+        with_options(&fixture, "fotos", |options| {
+            options.password_hash = Some(password_hash("geheim:1"));
+        });
+
+        let response = get_with(&fixture.router, "/fotos/files/a.txt", None).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         assert_eq!(
-            name(&format!("/x/{}", "a".repeat(80))).len(),
-            MAX_NAME_CHARS
+            response.headers()[header::WWW_AUTHENTICATE],
+            "Basic realm=\"Vela fotos\", charset=\"UTF-8\""
         );
+        let started = tokio::time::Instant::now();
+        let wrong = get_with(&fixture.router, "/fotos/files/a.txt", Some("geheim")).await;
+        assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
+        assert!(
+            started.elapsed() >= WRONG_PASSWORD_DELAY,
+            "a wrong password waits"
+        );
+
+        let right = get_with(&fixture.router, "/fotos/files/a.txt", Some("geheim:1")).await;
+        assert_eq!(right.status(), StatusCode::OK);
+        assert_eq!(right.headers()[header::CACHE_CONTROL], "no-store");
+        assert_eq!(right.headers()[header::REFERRER_POLICY], "no-referrer");
+
+        // The redirect into the share comes before the password, so the browser keeps the
+        // password for `/fotos/` only.
+        let redirect = get_with(&fixture.router, "/fotos", None).await;
+        assert_eq!(redirect.status(), StatusCode::PERMANENT_REDIRECT);
+        assert_eq!(redirect.headers()[header::CACHE_CONTROL], "no-store");
+        assert_eq!(redirect.headers()[header::REFERRER_POLICY], "no-referrer");
         assert_eq!(
-            base_share_name(Path::new("/x/a.jpg"), 3),
-            "a.jpg-and-2-more"
+            get(&fixture.router, "/b.txt/").await,
+            (StatusCode::OK, "file b".to_string())
         );
     }
 
-    #[test]
-    fn a_used_name_gets_a_number() {
-        let router = Router::new();
-        let shares = vec![share("fotos", router.clone()), share("fotos-2", router)];
-        assert_eq!(unique_share_name(&shares, "fotos"), "fotos-3");
-        assert_eq!(unique_share_name(&shares, "film"), "film");
+    #[tokio::test]
+    async fn uploads_from_another_site_are_refused() {
+        let fixture = fixture();
+        let post = |origin: Option<&str>| {
+            let mut request = Request::builder()
+                .method("POST")
+                .uri("/fotos/api/upload")
+                .header(header::HOST, "192.168.1.5:55000");
+            if let Some(origin) = origin {
+                request = request.header(header::ORIGIN, origin);
+            }
+            fixture
+                .router
+                .clone()
+                .oneshot(request.body(Body::empty()).unwrap())
+        };
+        let refused = "Not allowed from another site";
+        // HTTP/2 has no Host header; its authority is part of the URI. The scheme counts too.
+        let http2 = |origin: &str| {
+            let request = Request::builder()
+                .method("POST")
+                .uri("http://192.168.1.5:55000/fotos/api/upload")
+                .header(header::ORIGIN, origin)
+                .body(Body::empty())
+                .unwrap();
+            fixture.router.clone().oneshot(request)
+        };
+        let (_, text) = read(http2("http://192.168.1.5:55000").await.unwrap()).await;
+        assert_ne!(text, refused);
+        let (_, text) = read(http2("https://192.168.1.5:55000").await.unwrap()).await;
+        assert_eq!(text, refused);
+        let (_, text) = read(post(Some("http://evil.example")).await.unwrap()).await;
+        assert_eq!(text, refused);
+        let (_, text) = read(post(Some("null")).await.unwrap()).await;
+        assert_eq!(text, refused);
+        // The own page or a client without Origin reaches the upload handler.
+        for origin in [Some("http://192.168.1.5:55000"), None] {
+            let (_, text) = read(post(origin).await.unwrap()).await;
+            assert_ne!(text, refused, "{origin:?}");
+        }
+    }
+
+    async fn read(response: Response) -> (StatusCode, String) {
+        let status = response.status();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn parallel_guesses_wait_one_after_another() {
+        let fixture = fixture();
+        with_options(&fixture, "fotos", |options| {
+            options.password_hash = Some(password_hash("geheim"));
+        });
+        let started = tokio::time::Instant::now();
+        let wrong = get_with(&fixture.router, "/fotos/files/a.txt", Some("falsch"));
+        let right = async {
+            tokio::task::yield_now().await;
+            let response = get_with(&fixture.router, "/fotos/files/a.txt", Some("geheim")).await;
+            (response.status(), started.elapsed())
+        };
+
+        let (wrong, (status, waited)) = tokio::join!(wrong, right);
+
+        assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            waited >= WRONG_PASSWORD_DELAY,
+            "the right guess waited {waited:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_try_that_waited_checks_the_current_password() {
+        let fixture = fixture();
+        with_options(&fixture, "fotos", |options| {
+            options.password_hash = Some(password_hash("alt"));
+        });
+        let wrong = get_with(&fixture.router, "/fotos/files/a.txt", Some("falsch"));
+        let old_password = async {
+            tokio::task::yield_now().await;
+            let response = get_with(&fixture.router, "/fotos/files/a.txt", Some("alt"));
+            tokio::pin!(response);
+            // The try waits at the gate; meanwhile the password changes.
+            assert!(futures_util::poll!(&mut response).is_pending());
+            with_options(&fixture, "fotos", |options| {
+                options.password_hash = Some(password_hash("neu"));
+            });
+            response.await.status()
+        };
+
+        let (_, status) = tokio::join!(wrong, old_password);
+
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_try_that_waited_on_http_respects_a_new_https_only() {
+        let fixture = fixture();
+        with_options(&fixture, "fotos", |options| {
+            options.password_hash = Some(password_hash("geheim"));
+        });
+        let wrong = get_with(&fixture.router, "/fotos/files/a.txt", Some("falsch"));
+        let right = async {
+            tokio::task::yield_now().await;
+            let response = get_with(&fixture.router, "/fotos/files/a.txt", Some("geheim"));
+            tokio::pin!(response);
+            assert!(futures_util::poll!(&mut response).is_pending());
+            with_options(&fixture, "fotos", |options| options.https_only = true);
+            response.await.status()
+        };
+
+        let (_, status) = tokio::join!(wrong, right);
+
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn https_only_shares_are_hidden_on_http() {
+        let fixture = fixture();
+        with_options(&fixture, "fotos", |options| options.https_only = true);
+        with_options(&fixture, "fotos", |options| {
+            options.password_hash = Some(password_hash("geheim"));
+        });
+        for uri in ["/fotos", "/fotos/", "/fotos/files/a.txt"] {
+            let hidden = get_with(&fixture.router, uri, None).await;
+            let unknown = get_with(&fixture.router, "/nichts/", None).await;
+            assert_eq!(hidden.status(), StatusCode::NOT_FOUND, "{uri}");
+            assert_eq!(hidden.headers(), unknown.headers(), "{uri}");
+        }
+        let https = build_share_dispatch_router(fixture.shares.clone(), true);
+        let response = get_with(&https, "/fotos/files/a.txt", Some("geheim")).await;
+        assert_eq!(response.status(), StatusCode::OK);
     }
 
     #[tokio::test]

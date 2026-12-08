@@ -1527,7 +1527,20 @@
     "hubSharedSelectionCount": "{count} ընտրված ֆայլերը",
     "activeShares": "Ակտիվ համօգտագործումներ՝ {count}",
     "stopAll": "Դադարեցնել բոլորը",
-    "copyLink": "Պատճենել հղումը"
+    "copyLink": "Պատճենել հղումը",
+    "failedToChange": "Չհաջողվեց փոխել LAN համօգտագործումը",
+    "modeWeb": "Վեբ",
+    "modeWebDescription": "Ցույց տալ HTML էջերը դիտարկիչում՝ առանց սկրիպտների",
+    "optionUpload": "Վերբեռնում",
+    "optionUploadDescription": "Այցելուները կարող են ֆայլեր վերբեռնել համօգտագործվող թղթապանակ",
+    "optionHttpsOnly": "Միայն HTTPS",
+    "optionHttpsOnlyDescription": "Աշխատում է միայն գաղտնագրված հղումը։ Դիտարկիչները զգուշացնում են ինքնաստորագրված վկայագրի մասին։",
+    "optionStopAfter": "Կանգնեցնել՝ {time} հետո",
+    "stopNever": "Երբեք",
+    "stopHours": "{count} ժ",
+    "optionPassword": "Գաղտնաբառ",
+    "optionPasswordDescription": "Դիտարկիչները հարցնում են այն։ HTTP-ով այն ուղարկվում է առանց գաղտնագրման. պաշտպանելու համար միացրեք «Միայն HTTPS»։",
+    "passwordPlaceholder": "Նոր գաղտնաբառ, դատարկ՝ առանց"
   },
   "dirSizeHints": {
     "partial": "Մասնակի հաշվարկ",

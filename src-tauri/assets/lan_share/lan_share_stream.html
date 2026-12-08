@@ -451,7 +451,7 @@ Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
     }
 
     function buildFileUrl (entryPath) {
-      return apiBase + "/files/" + encodeURIComponent(entryPath);
+      return apiBase + "/files/" + entryPath.split("/").map(encodeURIComponent).join("/");
     }
 
     function entryListPathSegment (entry) {
