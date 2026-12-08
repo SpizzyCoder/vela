@@ -649,6 +649,10 @@ Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
         if (typeof data.shareName === "string" && data.shareName.length > 0) {
           shareRootLabel = data.shareName;
         }
+        tabButtonUpload.style.display = data.canUpload ? "" : "none";
+        if (!data.canUpload && tabButtonUpload.getAttribute("aria-selected") === "true") {
+          setActiveTab("shared");
+        }
         renderBreadcrumb(data.currentPath, data.canGoUp);
         renderEntries(allEntries);
       } catch (error) {
@@ -708,7 +712,8 @@ Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
             + '<div class="entry-size"></div>'
             + '</div>';
         } else {
-          const fileUrl = apiBase + "/files/" + encodeURIComponent(entryPath);
+          // Each folder is its own URL segment, so relative links in a shown page work.
+          const fileUrl = apiBase + "/files/" + entryPath.split("/").map(encodeURIComponent).join("/");
           html += '<a class="entry" href="' + fileUrl + '" target="_blank">'
             + '<div class="entry-icon">&#128196;</div>'
             + '<div class="entry-name">' + escapeHtml(entry.name) + '</div>'

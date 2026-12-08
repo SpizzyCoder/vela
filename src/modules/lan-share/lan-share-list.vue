@@ -5,20 +5,28 @@ Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia';
+import { nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { InfoIcon } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLanShareStore } from '@/stores/runtime/lan-share';
 import { useLanShare } from '@/composables/use-lan-share';
-import type { LanShareMode, LanShareSession } from '@/types/lan-share';
+import type { LanShareMode, LanShareOptionsUpdate, LanShareSession } from '@/types/lan-share';
 import { lanShareLink } from '@/utils/lan-share';
 import { getPathLeafName } from '@/utils/normalize-path';
 
 const { t } = useI18n();
 const lanShareStore = useLanShareStore();
 const { sessions } = storeToRefs(lanShareStore);
-const { switchLanShareMode, stopShare, stopAllShares, copyLanShareAddress } = useLanShare();
+const { switchLanShareMode, setLanShareOptions, stopShare, stopAllShares, copyLanShareAddress } = useLanShare();
 
 const modes: Array<{
   mode: LanShareMode;
@@ -35,12 +43,56 @@ const modes: Array<{
     label: 'lanShare.modeFtp',
     description: 'lanShare.modeFtpDescription',
   },
+  {
+    mode: 'web',
+    label: 'lanShare.modeWeb',
+    description: 'lanShare.modeWebDescription',
+  },
 ];
 
 const httpsLabel = 'HTTPS';
+const stopTimes = [null, 3600, 28800, 86400];
+/** Share whose password field is open. */
+const passwordShareId = ref<string | null>(null);
+const passwordInput = ref<HTMLInputElement[]>([]);
 
 function shareName(session: LanShareSession) {
   return session.hubPaths ? session.sharedPath : getPathLeafName(session.sharedPath);
+}
+
+function stopTimeLabel(seconds: number | null) {
+  return seconds === null ? t('lanShare.stopNever') : t('lanShare.stopHours', { count: seconds / 3600 });
+}
+
+function changeOptions(session: LanShareSession, change: Partial<LanShareOptionsUpdate>) {
+  void setLanShareOptions(session.id, {
+    allowUpload: session.options.allowUpload,
+    httpsOnly: session.options.httpsOnly,
+    stopAfterSecs: session.options.stopAfterSecs,
+    ...change,
+  });
+}
+
+function changeStopTime(session: LanShareSession, value: unknown) {
+  changeOptions(session, { stopAfterSecs: value === 'never' ? null : Number(value) });
+}
+
+async function togglePasswordField(session: LanShareSession) {
+  passwordShareId.value = passwordShareId.value === session.id ? null : session.id;
+  await nextTick();
+  passwordInput.value[0]?.focus();
+}
+
+/** Enter or leaving the field saves; empty removes a set password. */
+function savePassword(session: LanShareSession, event: Event) {
+  if (passwordShareId.value !== session.id) return;
+
+  const password = (event.target as HTMLInputElement).value;
+  passwordShareId.value = null;
+
+  if (password || session.options.hasPassword) {
+    changeOptions(session, { password });
+  }
 }
 </script>
 
@@ -66,6 +118,10 @@ function shareName(session: LanShareSession) {
             :title="session.sharedPath"
           >
             {{ shareName(session) }}
+            <span
+              v-if="session.options.hasPassword"
+              class="lan-share-list__protected"
+            >{{ t('lanShare.optionPassword') }}</span>
           </div>
           <div class="lan-share-list__link-row">
             <Tooltip>
@@ -135,7 +191,7 @@ function shareName(session: LanShareSession) {
                     class="lan-share-list__mode"
                     :class="{ 'lan-share-list__mode--active': session.mode === item.mode }"
                     :aria-pressed="session.mode === item.mode"
-                    :disabled="lanShareStore.isPending(session.id) || (item.mode === 'ftp' && Boolean(session.hubPaths))"
+                    :disabled="lanShareStore.isPending(session.id) || (item.mode !== 'stream' && Boolean(session.hubPaths))"
                     @click="switchLanShareMode(session.id, item.mode)"
                   >
                     {{ t(item.label) }}
@@ -155,6 +211,101 @@ function shareName(session: LanShareSession) {
               {{ t('lanShare.stopSharing') }}
             </Button>
           </div>
+          <div class="lan-share-list__options">
+            <Tooltip v-if="session.mode === 'ftp'">
+              <TooltipTrigger as-child>
+                <button
+                  type="button"
+                  class="lan-share-list__chip"
+                  :class="{ 'lan-share-list__chip--on': session.options.allowUpload }"
+                  :aria-pressed="session.options.allowUpload"
+                  :disabled="lanShareStore.isPending(session.id)"
+                  @click="changeOptions(session, { allowUpload: !session.options.allowUpload })"
+                >
+                  <span class="lan-share-list__chip-dot" />
+                  {{ t('lanShare.optionUpload') }}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {{ t('lanShare.optionUploadDescription') }}
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip v-if="session.options.httpsAvailable">
+              <TooltipTrigger as-child>
+                <button
+                  type="button"
+                  class="lan-share-list__chip"
+                  :class="{ 'lan-share-list__chip--on': session.options.httpsOnly }"
+                  :aria-pressed="session.options.httpsOnly"
+                  :disabled="lanShareStore.isPending(session.id)"
+                  @click="changeOptions(session, { httpsOnly: !session.options.httpsOnly })"
+                >
+                  <span class="lan-share-list__chip-dot" />
+                  {{ t('lanShare.optionHttpsOnly') }}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {{ t('lanShare.optionHttpsOnlyDescription') }}
+              </TooltipContent>
+            </Tooltip>
+            <DropdownMenu>
+              <DropdownMenuTrigger as-child>
+                <button
+                  type="button"
+                  class="lan-share-list__chip"
+                  :class="{ 'lan-share-list__chip--on': session.options.stopAfterSecs !== null }"
+                  :disabled="lanShareStore.isPending(session.id)"
+                >
+                  {{ t('lanShare.optionStopAfter', { time: stopTimeLabel(session.options.stopAfterSecs) }) }}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuRadioGroup
+                  :model-value="String(session.options.stopAfterSecs ?? 'never')"
+                  @update:model-value="value => changeStopTime(session, value)"
+                >
+                  <DropdownMenuRadioItem
+                    v-for="seconds in stopTimes"
+                    :key="seconds ?? 'never'"
+                    :value="String(seconds ?? 'never')"
+                  >
+                    {{ stopTimeLabel(seconds) }}
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger as-child>
+                <button
+                  type="button"
+                  class="lan-share-list__chip"
+                  :class="{ 'lan-share-list__chip--on': session.options.hasPassword }"
+                  :aria-expanded="passwordShareId === session.id"
+                  :disabled="lanShareStore.isPending(session.id)"
+                  @click="togglePasswordField(session)"
+                >
+                  <span class="lan-share-list__chip-dot" />
+                  {{ t('lanShare.optionPassword') }}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                <p class="lan-share-list__tooltip-text">
+                  {{ t('lanShare.optionPasswordDescription') }}
+                </p>
+              </TooltipContent>
+            </Tooltip>
+          </div>
+          <input
+            v-if="passwordShareId === session.id"
+            ref="passwordInput"
+            type="password"
+            class="lan-share-list__password"
+            autocomplete="new-password"
+            :placeholder="t('lanShare.passwordPlaceholder')"
+            @keydown.enter="savePassword(session, $event)"
+            @keydown.esc.stop="passwordShareId = null"
+            @blur="savePassword(session, $event)"
+          >
         </div>
       </li>
     </ul>
@@ -322,6 +473,78 @@ function shareName(session: LanShareSession) {
 .lan-share-list__mode:disabled {
   cursor: default;
   opacity: 0.45;
+}
+
+.lan-share-list__protected {
+  color: var(--vela-red);
+  font-size: var(--vela-text-xs);
+  font-weight: 400;
+  margin-inline-start: var(--vela-space-3);
+}
+
+.lan-share-list__protected::before {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentcolor;
+  content: "";
+  margin-inline-end: 4px;
+  vertical-align: 1px;
+}
+
+.lan-share-list__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vela-space-2);
+}
+
+.lan-share-list__chip {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--vela-space-4);
+  border: var(--vela-border) solid var(--vela-line);
+  border-radius: var(--vela-r-tile);
+  color: var(--vela-grey);
+  cursor: pointer;
+  font-size: var(--vela-text-xs);
+  gap: 5px;
+  line-height: 1.4;
+}
+
+.lan-share-list__chip:hover:not(:disabled) {
+  background-color: var(--vela-hover);
+}
+
+.lan-share-list__chip--on {
+  border-color: var(--vela-fg);
+  color: var(--vela-fg);
+}
+
+.lan-share-list__chip:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.lan-share-list__chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--vela-s3);
+}
+
+.lan-share-list__chip--on .lan-share-list__chip-dot {
+  background-color: var(--vela-fg);
+}
+
+.lan-share-list__password {
+  all: unset;
+  padding: 3px var(--vela-space-4);
+  border-radius: var(--vela-r-tile);
+  background-color: var(--vela-s2);
+  color: var(--vela-fg);
+  font: var(--vela-text-num)/1.4 var(--vela-font-mono);
 }
 
 .lan-share-list__footer {

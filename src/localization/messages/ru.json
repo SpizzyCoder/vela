@@ -1527,7 +1527,20 @@
     "hubSharedSelectionCount": "Выбрано файлов: {count}",
     "activeShares": "Активные общие ресурсы: {count}",
     "stopAll": "Остановить все",
-    "copyLink": "Копировать ссылку"
+    "copyLink": "Копировать ссылку",
+    "failedToChange": "Не удалось изменить общий доступ по LAN",
+    "modeWeb": "Веб",
+    "modeWebDescription": "Показывать HTML-страницы в браузере, без скриптов",
+    "optionUpload": "Загрузка",
+    "optionUploadDescription": "Посетители могут загружать файлы в общую папку",
+    "optionHttpsOnly": "Только HTTPS",
+    "optionHttpsOnlyDescription": "Работает только зашифрованная ссылка. Браузеры предупреждают о самоподписанном сертификате.",
+    "optionStopAfter": "Остановить через: {time}",
+    "stopNever": "Никогда",
+    "stopHours": "{count} ч",
+    "optionPassword": "Пароль",
+    "optionPasswordDescription": "Браузеры запрашивают его. По HTTP он передаётся без шифрования; включите «Только HTTPS», чтобы защитить его.",
+    "passwordPlaceholder": "Новый пароль, пусто — без пароля"
   },
   "dirSizeHints": {
     "partial": "Подсчитано частично",

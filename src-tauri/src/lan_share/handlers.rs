@@ -3,11 +3,12 @@
 // Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
 use std::path::{Path, PathBuf};
+use std::sync::PoisonError;
 
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Multipart, Query, State};
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::{Html, IntoResponse, Response};
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::Router;
 use futures_util::{Stream, StreamExt};
@@ -35,7 +36,7 @@ async fn stream_handler(State(state): State<ShareState>, headers: HeaderMap) -> 
         return (StatusCode::NOT_FOUND, "File not found").into_response();
     }
 
-    stream_file_response(path, &headers).await
+    stream_file_response(path, &headers, state.render_html).await
 }
 
 pub(super) fn build_stream_dir_router(state: ShareState) -> Router {
@@ -62,6 +63,34 @@ pub(super) fn build_ftp_router(state: ShareState) -> Router {
 
 async fn ftp_page_handler() -> Html<&'static str> {
     Html(FTP_HTML)
+}
+
+/// Web mode for a folder: its `index.html`, or the file list (without upload) when it has none.
+pub(super) fn build_web_router(state: ShareState) -> Router {
+    Router::new()
+        .route("/", get(web_root_handler))
+        .route("/api/list", get(ftp_list_handler))
+        .route("/files/{*path}", get(ftp_file_handler))
+        .with_state(state)
+}
+
+const INDEX_PAGE: &str = "index.html";
+
+async fn web_root_handler(State(state): State<ShareState>) -> Response {
+    if state.share_path.join(INDEX_PAGE).is_file() {
+        return Redirect::to(&format!("files/{INDEX_PAGE}")).into_response();
+    }
+    Html(FTP_HTML).into_response()
+}
+
+fn allows_upload(state: &ShareState) -> bool {
+    state.file_hub.is_none()
+        && !state.render_html
+        && state
+            .options
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .allow_upload
 }
 
 fn hub_list_handler(state: &ShareState, query: &ListQuery) -> Response {
@@ -176,6 +205,7 @@ async fn ftp_list_handler(
         "currentPath": relative_path,
         "canGoUp": !relative_path.is_empty(),
         "shareName": share_name,
+        "canUpload": allows_upload(&state),
         "entries": entries,
     });
 
@@ -200,7 +230,7 @@ async fn hub_file_handler(
         return (StatusCode::NOT_FOUND, "File not found").into_response();
     }
 
-    stream_file_response(target, request_headers).await
+    stream_file_response(target, request_headers, false).await
 }
 
 async fn ftp_file_handler(
@@ -217,6 +247,19 @@ async fn ftp_file_handler(
         Err(status) => return (status, "Invalid path").into_response(),
     };
 
+    // Web mode: a link to a folder opens its index.html, like on a web server.
+    if state.render_html && target.join(INDEX_PAGE).is_file() {
+        let folder = file_path.trim_end_matches('/');
+        return match file_path.ends_with('/') {
+            true => Redirect::to(INDEX_PAGE),
+            false => Redirect::to(&format!(
+                "{}/{INDEX_PAGE}",
+                urlencoding::encode(folder.rsplit('/').next().unwrap_or(folder))
+            )),
+        }
+        .into_response();
+    }
+
     let is_upload_temp = target
         .file_name()
         .is_some_and(|name| is_upload_temp_name(&name.to_string_lossy()));
@@ -224,15 +267,33 @@ async fn ftp_file_handler(
         return (StatusCode::NOT_FOUND, "File not found").into_response();
     }
 
-    stream_file_response(&target, &headers).await
+    stream_file_response(&target, &headers, state.render_html).await
+}
+
+/// A browser sends `Origin` with every upload; one from another site is refused, so a page
+/// elsewhere cannot upload with the password the browser remembers.
+fn is_same_origin(headers: &HeaderMap) -> bool {
+    let Some(origin) = headers.get(header::ORIGIN) else {
+        return true;
+    };
+    let origin_host = origin
+        .to_str()
+        .ok()
+        .and_then(|origin| origin.split_once("://"))
+        .map(|(_, host)| host);
+    let host = headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok());
+    origin_host.is_some() && origin_host == host
 }
 
 async fn ftp_upload_handler(
     State(state): State<ShareState>,
     Query(query): Query<UploadQuery>,
+    headers: HeaderMap,
     mut multipart: Multipart,
 ) -> Response {
-    if state.file_hub.is_some() {
+    if !allows_upload(&state) || !is_same_origin(&headers) {
         return (StatusCode::FORBIDDEN, "Upload not allowed").into_response();
     }
 
@@ -261,7 +322,12 @@ async fn ftp_upload_handler(
             continue;
         }
 
-        if save_upload_stream(&target, field).await.is_ok() {
+        // Turning upload off ends a running upload too; its part file is removed.
+        let chunks = field.map(|chunk| match allows_upload(&state) {
+            true => chunk.map_err(|error| error.to_string()),
+            false => Err("Upload turned off".to_string()),
+        });
+        if save_upload_stream(&target, chunks).await.is_ok() {
             uploaded_count += 1;
         }
     }
@@ -467,6 +533,8 @@ mod tests {
         let router = build_ftp_router(ShareState {
             share_path: temp.path().to_path_buf(),
             file_hub: None,
+            options: Default::default(),
+            render_html: false,
         });
         let get = |uri: &str| {
             let router = router.clone();

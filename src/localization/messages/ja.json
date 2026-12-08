@@ -1527,7 +1527,20 @@
     "hubSharedSelectionCount": "選択中のファイル {count} 件",
     "activeShares": "アクティブな共有: {count}",
     "stopAll": "すべて停止",
-    "copyLink": "リンクをコピー"
+    "copyLink": "リンクをコピー",
+    "failedToChange": "LAN 共有を変更できませんでした",
+    "modeWeb": "Web",
+    "modeWebDescription": "HTML ページをブラウザーで表示（スクリプトなし）",
+    "optionUpload": "アップロード",
+    "optionUploadDescription": "訪問者が共有フォルダーにファイルをアップロードできます",
+    "optionHttpsOnly": "HTTPS のみ",
+    "optionHttpsOnlyDescription": "暗号化されたリンクのみ使えます。ブラウザーは自己署名証明書について警告します。",
+    "optionStopAfter": "停止まで: {time}",
+    "stopNever": "しない",
+    "stopHours": "{count} 時間",
+    "optionPassword": "パスワード",
+    "optionPasswordDescription": "ブラウザーが入力を求めます。HTTP では暗号化されずに送信されます。保護するには「HTTPS のみ」をオンにしてください。",
+    "passwordPlaceholder": "新しいパスワード（空欄でなし）"
   },
   "dirSizeHints": {
     "partial": "一部のみ集計",

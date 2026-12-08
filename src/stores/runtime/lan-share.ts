@@ -6,6 +6,22 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import type { LanShareMode, LanShareResult, LanShareSession } from '@/types/lan-share';
 
+/** The links and options of a backend result, in the shape of a session. */
+export function sessionFieldsOf(result: LanShareResult): Pick<LanShareSession, 'address' | 'mdnsAddress' | 'iosAddress' | 'options'> {
+  return {
+    address: result.address,
+    mdnsAddress: result.mdns_address ?? undefined,
+    iosAddress: result.ios_address ?? undefined,
+    options: {
+      hasPassword: result.has_password,
+      allowUpload: result.allow_upload,
+      httpsOnly: result.https_only,
+      httpsAvailable: result.https_available,
+      stopAfterSecs: result.stop_after_secs,
+    },
+  };
+}
+
 function sameHubPaths(left?: string[], right?: string[]): boolean {
   return (left ?? []).join('\n') === (right ?? []).join('\n');
 }
@@ -59,15 +75,13 @@ export const useLanShareStore = defineStore('lan-share', () => {
     sessions.value = [];
   }
 
-  /** Takes the new links after a host name change; the QR codes are set by the caller. */
+  /** Takes new links and options from the backend; the QR codes are set by the caller. */
   function applyResults(results: LanShareResult[]) {
     for (const result of results) {
       const session = sessions.value.find(item => item.id === result.id);
 
       if (session) {
-        session.address = result.address;
-        session.mdnsAddress = result.mdns_address ?? undefined;
-        session.iosAddress = result.ios_address ?? undefined;
+        Object.assign(session, sessionFieldsOf(result));
       }
     }
   }

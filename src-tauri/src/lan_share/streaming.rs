@@ -51,15 +51,14 @@ pub(super) fn canonicalize_hub_paths(paths: &[String]) -> Result<Vec<PathBuf>, S
     Ok(out)
 }
 
+/// `requested` comes already decoded from the path or query extractor; it is not decoded again,
+/// so a `%` in a file name stays a `%`.
 pub(super) fn resolve_sub_path(
     base: &Path,
     requested: Option<&str>,
 ) -> Result<PathBuf, StatusCode> {
     let resolved = match requested {
-        Some(sub) if !sub.is_empty() => {
-            let decoded = urlencoding::decode(sub).map_err(|_| StatusCode::BAD_REQUEST)?;
-            base.join(decoded.as_ref())
-        }
+        Some(sub) if !sub.is_empty() => base.join(sub),
         _ => base.to_path_buf(),
     };
 
@@ -83,8 +82,16 @@ fn is_passive_type(mime: &str) -> bool {
         || mime == "text/plain"
 }
 
-fn build_content_disposition(file_name: &str, mime: &str) -> HeaderValue {
-    let kind = if is_passive_type(mime) {
+/// Web mode pages: shown, but no scripts, forms or content from other servers. Same origin
+/// without scripts lets fonts and password-protected images of the share load.
+const WEB_PAGE_CSP: &str = "sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox     allow-downloads; default-src 'self' data:; script-src 'none'; style-src 'self' 'unsafe-inline'     data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+
+fn is_web_page(mime: &str, render_html: bool) -> bool {
+    render_html && mime == "text/html"
+}
+
+fn build_content_disposition(file_name: &str, mime: &str, render_html: bool) -> HeaderValue {
+    let kind = if is_passive_type(mime) || is_web_page(mime, render_html) {
         "inline"
     } else {
         "attachment"
@@ -176,9 +183,14 @@ fn internal_error(message: &'static str) -> Response {
     (StatusCode::INTERNAL_SERVER_ERROR, message).into_response()
 }
 
-pub(crate) async fn stream_file_response(path: &Path, request_headers: &HeaderMap) -> Response {
+/// `render_html`: web mode, HTML is shown instead of downloaded.
+pub(super) async fn stream_file_response(
+    path: &Path,
+    request_headers: &HeaderMap,
+    render_html: bool,
+) -> Response {
     match tokio::fs::File::open(path).await {
-        Ok(file) => stream_open_file(file, path, request_headers).await,
+        Ok(file) => stream_open_file(file, path, request_headers, render_html).await,
         Err(_) => internal_error("Failed to read file"),
     }
 }
@@ -188,6 +200,7 @@ pub(crate) async fn stream_open_file(
     mut file: tokio::fs::File,
     path: &Path,
     request_headers: &HeaderMap,
+    render_html: bool,
 ) -> Response {
     let Ok(metadata) = file.metadata().await else {
         return internal_error("Failed to read file");
@@ -207,10 +220,12 @@ pub(crate) async fn stream_open_file(
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(
             header::CONTENT_DISPOSITION,
-            build_content_disposition(&file_name, &mime),
+            build_content_disposition(&file_name, &mime, render_html),
         );
     // No script in a shown file can reach the other shares; PDF viewers do not run sandboxed.
-    if mime != "application/pdf" {
+    if is_web_page(&mime, render_html) {
+        response = response.header(header::CONTENT_SECURITY_POLICY, WEB_PAGE_CSP);
+    } else if mime != "application/pdf" {
         response = response.header(header::CONTENT_SECURITY_POLICY, "sandbox");
     }
 
@@ -290,7 +305,7 @@ mod tests {
         let mime = mime_guess::from_path(name)
             .first_or_octet_stream()
             .to_string();
-        let value = build_content_disposition(name, &mime);
+        let value = build_content_disposition(name, &mime, false);
         value
             .to_str()
             .unwrap()
@@ -317,7 +332,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let page = temp.path().join("evil.html");
         std::fs::write(&page, "<script>alert(1)</script>").unwrap();
-        let response = stream_file_response(&page, &HeaderMap::new()).await;
+        let response = stream_file_response(&page, &HeaderMap::new(), false).await;
         let headers = response.headers();
         assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
         assert_eq!(headers[header::CONTENT_SECURITY_POLICY], "sandbox");
@@ -325,6 +340,48 @@ mod tests {
             .to_str()
             .unwrap()
             .starts_with("attachment;"));
+    }
+
+    #[tokio::test]
+    async fn web_mode_shows_html_without_scripts() {
+        let temp = tempfile::tempdir().unwrap();
+        let page = temp.path().join("index.html");
+        let svg = temp.path().join("logo.svg");
+        std::fs::write(&page, "<p>hi</p>").unwrap();
+        std::fs::write(&svg, "<svg/>").unwrap();
+
+        let response = stream_file_response(&page, &HeaderMap::new(), true).await;
+        let headers = response.headers();
+        assert!(headers[header::CONTENT_DISPOSITION]
+            .to_str()
+            .unwrap()
+            .starts_with("inline;"));
+        assert_eq!(headers[header::CONTENT_SECURITY_POLICY], WEB_PAGE_CSP);
+        let csp = WEB_PAGE_CSP.split(';').next().unwrap();
+        assert!(!csp.contains("allow-scripts") && !csp.contains("allow-forms"));
+        assert!(WEB_PAGE_CSP.contains("script-src 'none'"));
+
+        // Other active types stay downloads in web mode.
+        let response = stream_file_response(&svg, &HeaderMap::new(), true).await;
+        let headers = response.headers();
+        assert_eq!(headers[header::CONTENT_SECURITY_POLICY], "sandbox");
+        assert!(headers[header::CONTENT_DISPOSITION]
+            .to_str()
+            .unwrap()
+            .starts_with("attachment;"));
+    }
+
+    #[test]
+    fn sub_paths_are_not_decoded_twice() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::write(temp.path().join("100%25.txt"), "a").unwrap();
+        std::fs::create_dir(temp.path().join("sub")).unwrap();
+        std::fs::write(temp.path().join("sub").join("a.txt"), "a").unwrap();
+        let resolve = |path: &str| resolve_sub_path(temp.path(), Some(path));
+        assert!(resolve("100%25.txt").unwrap().ends_with("100%25.txt"));
+        assert!(resolve("sub/a.txt").unwrap().ends_with("a.txt"));
+        assert!(resolve("sub%2Fa.txt").is_err());
+        assert!(resolve("../x").is_err());
     }
 
     fn parse(value: &str, total_size: u64) -> RangeRequest {
