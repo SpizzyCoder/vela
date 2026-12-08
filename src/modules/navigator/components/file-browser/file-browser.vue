@@ -457,6 +457,15 @@ defineExpose({
   --file-browser-selected-ink: var(--vela-fg);
 }
 
+/* The files of a pane without focus are dimmed; toolbar and status line stay readable */
+.file-browser > .file-browser__content {
+  transition: filter var(--vela-dur) var(--vela-ease);
+}
+
+.file-browser--inactive-pane > .file-browser__content {
+  filter: brightness(0.6);
+}
+
 .file-browser__footer {
   display: flex;
   flex-shrink: 0;
