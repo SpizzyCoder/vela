@@ -105,7 +105,7 @@ interface DataSource {
   handlePathSubmit: () => Promise<void>;
   openFile: (path: string) => Promise<void>;
   openFiles: (paths: string[]) => Promise<void>;
-  silentRefresh: () => void;
+  silentRefresh: (directorySignalBefore?: readonly string[] | null) => void;
   filterQuery: Ref<string>;
   isFilterOpen: Ref<boolean>;
   shouldFocusFilterInput: Ref<boolean>;

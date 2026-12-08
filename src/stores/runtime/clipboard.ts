@@ -15,6 +15,7 @@ import {
   getParentPath,
   getSharedSourceDirectory,
   isDestinationInsideAnySourceDirectory,
+  normalizePathForComparison,
   remapDirEntry,
 } from '@/utils/file-operation-paths';
 import { getPathLeafName } from '@/utils/normalize-path';
@@ -304,8 +305,9 @@ export const useClipboardStore = defineStore('clipboard', () => {
         clearClipboard();
       }
       else {
+        const remainingKeys = new Set(remainingPaths.map(normalizePathForComparison));
         clipboardItems.value = clipboardItems.value.filter(item =>
-          remainingPaths.some(path => arePathsEquivalent(item.path, path)),
+          remainingKeys.has(normalizePathForComparison(item.path)),
         );
         updatedIdentity = {};
         clipboardIdentity = updatedIdentity;
@@ -899,9 +901,8 @@ export const useClipboardStore = defineStore('clipboard', () => {
         const gonePaths = [...result.movedPaths.map(moved => moved.from), ...(result.removedPaths ?? [])];
 
         if (operation === 'move' && gonePaths.length > 0) {
-          const remainingPaths = paths.filter(path =>
-            !gonePaths.some(gonePath => arePathsEquivalent(path, gonePath)),
-          );
+          const goneKeys = new Set(gonePaths.map(normalizePathForComparison));
+          const remainingPaths = paths.filter(path => !goneKeys.has(normalizePathForComparison(path)));
 
           if (remainingPaths.length < paths.length) {
             await consumeCutFiles(paths, remainingPaths, selection, systemClipboard);
