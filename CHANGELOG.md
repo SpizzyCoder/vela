@@ -3,6 +3,21 @@
 All notable changes to Vela are listed here. Each release gets a section with
 the heading format `## [version] - date`.
 
+## [1.0.1] - 2026-12-08
+
+- LAN shares get random 8-character links instead of the file name. Each share
+  has its own options: uploads in FTP mode (off by default), HTTPS only, stop
+  after 1, 8 or 24 hours, and an optional password.
+- New LAN share mode "Web": shows HTML pages with their CSS in the browser,
+  without JavaScript.
+- A middle click on the free space of the tab strip opens a new tab; many tabs
+  shrink evenly down to 96 px.
+- Faster delete; file operations no longer block the window.
+- Windows app commands in the context menu appear as an icon strip, and the
+  shell menu is cached per file type.
+- Less memory use on Windows, mainly after the Gallery and while Vela waits in
+  the tray.
+
 ## [1.0.0] - 2026-12-08
 
 First stable release of Vela.
