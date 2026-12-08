@@ -314,6 +314,8 @@ export type UserSettings = {
 export type LanShareSettings = {
   /** mDNS name of the share links, without `.local`. */
   hostName: string;
+  /** Announces `hostName.local` in the network while a share runs. */
+  mdns: boolean;
 };
 
 export type UserSettingsGlobalSearch = {

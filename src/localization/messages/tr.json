@@ -666,8 +666,9 @@
     },
     "lanShare": {
       "title": "LAN paylaşımı",
-      "description": "Paylaşımlar siz durdurana veya uygulamayı kapatana kadar çalışır. Bağlantıları aşağıdaki ağ adını kullanır.",
+      "description": "Paylaşımlar siz durdurana veya uygulamayı kapatana kadar çalışır.",
       "hostName": "Ağ adı",
+      "mdns": "Ağ adını duyur (mDNS)",
       "hostNameInvalid": "1 ile 63 arasında küçük harf, rakam veya kısa çizgi kullanın; başta veya sonda kısa çizgi olmasın.",
       "noShares": "Çalışan paylaşım yok."
     }
@@ -1514,8 +1515,6 @@
     "notWorkingReasonFirewall": "Bu uygulamayı güvenlik duvarında daha önce engellediyseniz, ağ erişimine izin verin; böylece yerel ağdaki diğer cihazlar bağlanabilir.",
     "failedToStart": "Yerel ağ paylaşımı başlatılamadı",
     "stopSharing": "Paylaşımı durdur",
-    "urlHintDirect": "Doğrudan",
-    "secondaryHint": "İkincil",
     "toolbarTooltip": "LAN paylaşımı",
     "idleEmptyTitle": "Dosyalara erişim sağlanmadı",
     "idleHint": "Yerel ağınızdaki cihazların dosya ve klasörlerinize erişmesine izin verebilirsiniz.",

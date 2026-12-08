@@ -246,6 +246,7 @@ export const useUserSettingsStore = defineStore('userSettings', () => {
     terminal: createDefaultTerminalSettings(),
     lanShare: {
       hostName: LAN_SHARE_DEFAULT_HOST_NAME,
+      mdns: false,
     },
   });
 

@@ -15,7 +15,8 @@ import { toast, ToastStatic, ToastProgress } from '@/components/ui/toaster';
 import { formatBytes } from '@/utils/format-bytes';
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const CHECK_COOLDOWN_MS = 10 * 60 * 1000;
+// GitHub allows 60 unauthenticated requests per hour and caches the feed for 1 minute.
+const CHECK_COOLDOWN_MS = 60 * 1000;
 
 const EMULATE_UPDATE_CHECK_IN_DEV = false;
 const EMULATED_CURRENT_VERSION_FOR_UPDATE_CHECK = '2.0.0';

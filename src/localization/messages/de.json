@@ -666,8 +666,9 @@
     },
     "lanShare": {
       "title": "LAN-Freigabe",
-      "description": "Freigaben bleiben aktiv, bis Sie sie stoppen oder die App beenden. Ihre Links nutzen den Netzwerknamen unten.",
+      "description": "Freigaben bleiben aktiv, bis Sie sie stoppen oder die App beenden.",
       "hostName": "Netzwerkname",
+      "mdns": "Netzwerknamen im Netz bekanntgeben (mDNS)",
       "hostNameInvalid": "1 bis 63 Kleinbuchstaben, Ziffern oder Bindestriche, ohne Bindestrich am Anfang oder Ende.",
       "noShares": "Keine Freigabe aktiv."
     }
@@ -1514,8 +1515,6 @@
     "notWorkingReasonFirewall": "Wenn Sie diese App zuvor in der Firewall blockiert haben, erlauben Sie den Netzwerkzugriff, damit andere Geräte im LAN verbinden können.",
     "failedToStart": "Netzwerkfreigabe konnte nicht gestartet werden",
     "stopSharing": "Freigabe beenden",
-    "urlHintDirect": "Direkt",
-    "secondaryHint": "Sekundär",
     "toolbarTooltip": "LAN-Freigabe",
     "idleEmptyTitle": "Kein Zugriff auf Dateien",
     "idleHint": "Sie können Geräten in Ihrem lokalen Netzwerk Zugriff auf Ihre Dateien und Ordner gewähren.",

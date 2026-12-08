@@ -666,8 +666,9 @@
     },
     "lanShare": {
       "title": "Compartir en LAN",
-      "description": "Los recursos compartidos siguen activos hasta que los detengas o cierres la app. Sus enlaces usan el nombre de red de abajo.",
+      "description": "Los recursos compartidos siguen activos hasta que los detengas o cierres la app.",
       "hostName": "Nombre de red",
+      "mdns": "Anunciar el nombre de red (mDNS)",
       "hostNameInvalid": "Usa de 1 a 63 letras minúsculas, dígitos o guiones, sin guion al principio ni al final.",
       "noShares": "No hay ningún recurso compartido activo."
     }
@@ -1514,8 +1515,6 @@
     "notWorkingReasonFirewall": "Si bloqueó esta aplicación en el cortafuegos, permita el acceso de red para que otros dispositivos en la LAN puedan conectarse.",
     "failedToStart": "Error al iniciar compartir en red local",
     "stopSharing": "Dejar de compartir",
-    "urlHintDirect": "Directo",
-    "secondaryHint": "Secundario",
     "toolbarTooltip": "Compartir en LAN",
     "idleEmptyTitle": "Acceso a archivos no concedido",
     "idleHint": "Puede permitir que los dispositivos de su red local accedan a sus archivos y carpetas.",

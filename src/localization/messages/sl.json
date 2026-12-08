@@ -699,8 +699,9 @@
     },
     "lanShare": {
       "title": "Deljenje v LAN",
-      "description": "Deljenja tečejo, dokler jih ne ustavite ali zaprete aplikacije. Njihove povezave uporabljajo spodnje omrežno ime.",
+      "description": "Deljenja tečejo, dokler jih ne ustavite ali zaprete aplikacije.",
       "hostName": "Omrežno ime",
+      "mdns": "Objavi omrežno ime (mDNS)",
       "hostNameInvalid": "Uporabite od 1 do 63 malih črk, števk ali vezajev, brez vezaja na začetku ali koncu.",
       "noShares": "Nobeno deljenje ne teče."
     }
@@ -1514,8 +1515,6 @@
     "notWorkingReasonFirewall": "Če ste to aplikacijo prej blokirali v požarnem zidu, dovolite omrežni dostop, da se lahko druge naprave v LAN povežejo.",
     "failedToStart": "Deljenja prek omrežja ni bilo mogoče zagnati",
     "stopSharing": "Ustavi deljenje",
-    "urlHintDirect": "Neposreden",
-    "secondaryHint": "Sekundarni",
     "toolbarTooltip": "Deljenje prek LAN",
     "idleEmptyTitle": "Dostop do datotek ni omogočen",
     "idleHint": "Napravam v lokalnem omrežju lahko omogočite dostop do vaših datotek in map.",

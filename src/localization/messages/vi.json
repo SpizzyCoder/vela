@@ -666,8 +666,9 @@
     },
     "lanShare": {
       "title": "Chia sẻ qua LAN",
-      "description": "Các chia sẻ chạy cho đến khi bạn dừng chúng hoặc đóng ứng dụng. Liên kết của chúng dùng tên mạng bên dưới.",
+      "description": "Các chia sẻ chạy cho đến khi bạn dừng chúng hoặc đóng ứng dụng.",
       "hostName": "Tên mạng",
+      "mdns": "Công bố tên mạng (mDNS)",
       "hostNameInvalid": "Dùng từ 1 đến 63 chữ thường, chữ số hoặc dấu gạch ngang, không có dấu gạch ngang ở đầu hoặc cuối.",
       "noShares": "Không có chia sẻ nào đang chạy."
     }
@@ -1514,8 +1515,6 @@
     "notWorkingReasonFirewall": "Nếu trước đây bạn đã chặn ứng dụng này trong tường lửa, hãy cho phép truy cập mạng để thiết bị khác trên LAN có thể kết nối.",
     "failedToStart": "Không thể bắt đầu chia sẻ qua mạng LAN",
     "stopSharing": "Dừng chia sẻ",
-    "urlHintDirect": "Trực tiếp",
-    "secondaryHint": "Phụ",
     "toolbarTooltip": "Chia sẻ LAN",
     "idleEmptyTitle": "Chưa cấp quyền truy cập tệp",
     "idleHint": "Bạn có thể cho phép các thiết bị trên mạng cục bộ truy cập tệp và thư mục của bạn.",

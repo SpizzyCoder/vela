@@ -136,27 +136,19 @@ function savePassword(session: LanShareSession, event: Event) {
                 {{ t('lanShare.copyLink') }}
               </TooltipContent>
             </Tooltip>
-            <Tooltip>
+            <Tooltip v-if="session.mdnsAddress">
               <TooltipTrigger as-child>
                 <button
                   type="button"
                   class="lan-share-list__info-icon"
-                  :aria-label="t('lanShare.urlHintDirect')"
-                  @click="copyLanShareAddress(session.address)"
+                  :aria-label="t('settings.lanShare.hostName')"
+                  @click="copyLanShareAddress(session.mdnsAddress)"
                 >
                   <InfoIcon :size="13" />
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top">
-                <p class="lan-share-list__tooltip-text">
-                  {{ t('lanShare.urlHintDirect') }}: {{ session.address }}
-                </p>
-                <p
-                  v-if="session.iosAddress"
-                  class="lan-share-list__tooltip-text"
-                >
-                  {{ t('lanShare.secondaryHint') }}: {{ session.iosAddress }}
-                </p>
+                {{ t('settings.lanShare.hostName') }}: {{ session.mdnsAddress }}
               </TooltipContent>
             </Tooltip>
             <Tooltip v-if="session.iosAddress">

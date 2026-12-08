@@ -651,7 +651,7 @@ pub fn run() {
             lan_share::set_lan_share_options,
             lan_share::stop_lan_share,
             lan_share::stop_all_lan_shares,
-            lan_share::set_lan_share_host_name,
+            lan_share::set_lan_share_mdns,
             #[cfg(target_os = "linux")]
             media_preview_server::get_media_preview_url,
         ])
