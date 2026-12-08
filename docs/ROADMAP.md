@@ -45,6 +45,7 @@ app with a screenshot (Linux; Windows where it applies).
 | Focused pane drives command bar, info panel and the active tab mark | done | yes |
 | Glyph look for panes: floating panels, pill tab strips, dot on the focused pane, 6 px gutters, drop zones | done | yes |
 | Reorder tabs by touch | done | Unit tests only, with synthetic touch and pointer events (hold then move drags, early move scrolls, second finger ignored). Not checked on a real touch screen: no touch hardware ([decision](DECISIONS.md)). |
+| Middle click closes a tab, middle click on the free space of the tab strip opens a new tab | done | Unit tests only, not yet checked in the running app |
 | Pane minimum 280 x 180 px, the split scrolls when the window is too small | done | yes |
 
 ## M3 File views
