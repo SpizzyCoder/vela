@@ -104,12 +104,10 @@ pub fn migrate_legacy_user_storage_filenames(app_handle: &tauri::AppHandle) {
 
 fn migrate_legacy_user_storage_files_in_user_data_dir(app_user_data_dir: &Path) {
     let config = user_storage_files_config();
-    let legacy_pairs = [
-        (
-            config.legacy_file_names.workspaces.as_str(),
-            config.file_names.workspaces.as_str(),
-        ),
-    ];
+    let legacy_pairs = [(
+        config.legacy_file_names.workspaces.as_str(),
+        config.file_names.workspaces.as_str(),
+    )];
 
     for (legacy_name, new_name) in legacy_pairs {
         let legacy_path = app_user_data_dir.join(legacy_name);
@@ -431,10 +429,9 @@ pub async fn get_startup_storage_bootstrap(
 #[cfg(test)]
 mod tests {
     use super::{
-        load_storage_file,
-        migrate_legacy_user_storage_files_in_user_data_dir, migrate_legacy_virtual_paths_in_file,
-        recover_storage_file, StartupStorageFileBootstrap, StorageFileRecovery, MISSING_STATUS,
-        READY_STATUS,
+        load_storage_file, migrate_legacy_user_storage_files_in_user_data_dir,
+        migrate_legacy_virtual_paths_in_file, recover_storage_file, StartupStorageFileBootstrap,
+        StorageFileRecovery, MISSING_STATUS, READY_STATUS,
     };
     use crate::user_storage_files_config::user_storage_files_config;
     use serde_json::Value;

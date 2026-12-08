@@ -135,10 +135,7 @@ fn bring_to_front(owner: HWND) {
     }
 }
 
-fn ask_vela(
-    owner: HWND,
-    request: &DialogRequest,
-) -> std::result::Result<DialogResponse, Failure> {
+fn ask_vela(owner: HWND, request: &DialogRequest) -> std::result::Result<DialogResponse, Failure> {
     let disabled_owner = DisabledOwner::disable(owner);
     let exchanged = (|| {
         let connection = Connection::open()?;
@@ -168,8 +165,8 @@ impl DialogCore {
             return E_UNEXPECTED;
         }
         self.set_pick(None);
-        let path = catch_unwind(AssertUnwindSafe(|| self.show_in_vela(owner)))
-            .unwrap_or_else(|payload| {
+        let path =
+            catch_unwind(AssertUnwindSafe(|| self.show_in_vela(owner))).unwrap_or_else(|payload| {
                 self.set_pick(None);
                 let message = payload
                     .downcast_ref::<&str>()

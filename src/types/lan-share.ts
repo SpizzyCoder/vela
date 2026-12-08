@@ -22,7 +22,7 @@ export type LanShareOptionsUpdate = {
   password?: string;
 };
 
-/** Links of one running share, as `start_lan_share` and `set_lan_share_host_name` return them. */
+/** Links of one running share, as `start_lan_share` and `set_lan_share_mdns` return them. */
 export type LanShareResult = {
   id: string;
   /** Link name, e.g. `fotos-2`; it can be given to a new share once this one stops. */

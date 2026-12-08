@@ -418,20 +418,19 @@ fn run(
         }
         too_large.get()
     };
-    let output =
-        match run_command_captured_until(command, None, timeout, max_output_bytes, &stop) {
-            Ok(output) => output,
-            Err(ProcessRunError::Cancelled) if too_large.get() => {
-                return Err(ToolError::Fatal(ARCHIVE_ERROR_TOO_LARGE.to_string()))
-            }
-            Err(ProcessRunError::Cancelled) => {
-                return Err(ToolError::Fatal(ARCHIVE_JOB_CANCELLED.to_string()))
-            }
-            Err(ProcessRunError::OutputTooLarge) if writable.is_none() => {
-                return Err(ToolError::Fatal(ARCHIVE_ERROR_TOO_MANY_ENTRIES.to_string()))
-            }
-            Err(error) => return Err(ToolError::Failed(error.describe(&tool.name()))),
-        };
+    let output = match run_command_captured_until(command, None, timeout, max_output_bytes, &stop) {
+        Ok(output) => output,
+        Err(ProcessRunError::Cancelled) if too_large.get() => {
+            return Err(ToolError::Fatal(ARCHIVE_ERROR_TOO_LARGE.to_string()))
+        }
+        Err(ProcessRunError::Cancelled) => {
+            return Err(ToolError::Fatal(ARCHIVE_JOB_CANCELLED.to_string()))
+        }
+        Err(ProcessRunError::OutputTooLarge) if writable.is_none() => {
+            return Err(ToolError::Fatal(ARCHIVE_ERROR_TOO_MANY_ENTRIES.to_string()))
+        }
+        Err(error) => return Err(ToolError::Failed(error.describe(&tool.name()))),
+    };
     if output.is_success() {
         return Ok(output);
     }
@@ -584,8 +583,7 @@ fn check_staged(tool: &RarTool, staging: &Path, listed: &[Listed]) -> Result<(),
     if let Some(pair) = expected.windows(2).find(|pair| pair[0].0 == pair[1].0) {
         return Err(ToolError::Failed(format!(
             "{}: {} is listed twice",
-            ARCHIVE_CHANGED,
-            pair[0].1.name
+            ARCHIVE_CHANGED, pair[0].1.name
         )));
     }
 
@@ -1027,7 +1025,12 @@ drwxr-xr-x  0 0      0           0 Jun 26  2011 testdir
         #[test]
         fn folders_the_listing_leaves_out_are_fine() {
             let (temp, archive, tools) = setup();
-            let tool = fake_unrar(&tools, "unrar", "Name: top/a.txt\nType: File\nSize: 5", GOOD_UNPACK);
+            let tool = fake_unrar(
+                &tools,
+                "unrar",
+                "Name: top/a.txt\nType: File\nSize: 5",
+                GOOD_UNPACK,
+            );
             let dest = temp.path().join("dest");
             extract_with(&[tool], &archive, &dest, options(RootFolder::Keep)).unwrap();
             assert_eq!(fs::read(dest.join("top/a.txt")).unwrap(), b"alpha");

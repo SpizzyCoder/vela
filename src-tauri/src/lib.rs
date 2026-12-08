@@ -30,10 +30,10 @@ mod image_thumbnails;
 mod lan_share;
 mod link_operations;
 mod main_window;
+mod main_window_state;
 #[cfg(target_os = "linux")]
 mod media_preview_server;
 mod media_registry;
-mod main_window_state;
 mod open_with;
 mod process_runner;
 mod raw_image_preview;
@@ -53,13 +53,13 @@ pub mod utils;
 #[cfg(windows)]
 mod virtual_files;
 mod webview_compositing;
+#[cfg(windows)]
+mod webview_memory;
 #[cfg(target_os = "linux")]
 mod webview_recovery;
 mod windows_installation;
 #[cfg(windows)]
 mod windows_notifications;
-#[cfg(windows)]
-mod webview_memory;
 #[cfg(windows)]
 mod windows_print_view_webview;
 
@@ -101,9 +101,7 @@ async fn create_auxiliary_window(
         .app
         .windows
         .iter()
-        .find(|window| {
-            window.label == label && (label == "quick-view" || label == "print-view")
-        })
+        .find(|window| window.label == label && (label == "quick-view" || label == "print-view"))
         .cloned()
         .ok_or_else(|| format!("Unknown auxiliary window: {label}"))?;
     if let tauri::WebviewUrl::App(path) = &config.url {
@@ -306,7 +304,8 @@ const SAFE_MODE_FLAG: &str = "--safe-mode";
 const SAFE_MODE_EVENT: &str = "safe-mode";
 
 /// Set when a later launch asked for safe mode while Vela was already running.
-static SAFE_MODE_REQUESTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SAFE_MODE_REQUESTED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// Started with `--safe-mode`: the window opens without the custom CSS of the Appearance settings.
 #[tauri::command]

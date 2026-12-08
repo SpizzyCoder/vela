@@ -312,7 +312,9 @@ fn resolve_download_dir(
 ) -> Result<PathBuf, String> {
     match portable_app_dir {
         Some(app_dir) => Ok(app_dir.to_path_buf()),
-        None => default_download_dir.ok_or_else(|| "Could not resolve Downloads folder".to_string()),
+        None => {
+            default_download_dir.ok_or_else(|| "Could not resolve Downloads folder".to_string())
+        }
     }
 }
 
@@ -717,8 +719,8 @@ pub async fn download_release_installer(
 
     let _download_slot = UpdateDownloadSlot::acquire()?;
     let validated_url = validate_github_release_download_url(&download_url)?;
-    let checksums_url = checksums_url
-        .ok_or_else(|| format!("The release has no {} file", CHECKSUMS_ASSET_NAME))?;
+    let checksums_url =
+        checksums_url.ok_or_else(|| format!("The release has no {} file", CHECKSUMS_ASSET_NAME))?;
     let running_appimage = running_appimage_to_replace();
     let replaced_running_app = running_appimage.is_some();
     // An AppImage whose folder is not writable falls back to Downloads, even when portable.
@@ -1069,17 +1071,16 @@ mod tests {
         ));
 
         assert!(is_linux_appimage_download_name("Vela-0.2.0-linux.AppImage"));
-        assert!(is_linux_appimage_download_name("Vela-0.2.0-beta.1-linux.AppImage"));
+        assert!(is_linux_appimage_download_name(
+            "Vela-0.2.0-beta.1-linux.AppImage"
+        ));
         assert!(!is_linux_appimage_download_name("Vela-0.2.0-linux.deb"));
         assert!(!is_linux_appimage_download_name("notes-linux.AppImage"));
 
         assert!(validate_download_file_name("Vela-Setup.exe", false).is_ok());
         assert!(validate_download_file_name("notes.txt", true).is_err());
         #[cfg(target_os = "windows")]
-        assert!(
-            validate_download_file_name("Vela-2.3.0-windows-portable.zip", true)
-                .is_ok()
-        );
+        assert!(validate_download_file_name("Vela-2.3.0-windows-portable.zip", true).is_ok());
         #[cfg(target_os = "linux")]
         assert!(validate_download_file_name("Vela-0.2.0-linux.AppImage", true).is_ok());
     }
@@ -1111,8 +1112,7 @@ mod tests {
         let stream = futures_util::stream::iter(vec![Ok::<&[u8], &str>(b"hello world!")]);
 
         let result =
-            write_stream_to_destination(stream, &dest_path, None, HELLO_WORLD_SHA256, |_| {})
-                .await;
+            write_stream_to_destination(stream, &dest_path, None, HELLO_WORLD_SHA256, |_| {}).await;
 
         assert!(result.is_err());
         assert!(!part_path_for_destination(&dest_path).exists());
@@ -1132,7 +1132,10 @@ mod tests {
             .expect("replace in place");
 
         assert_eq!(fs::read(&dest_path).expect("read new app"), b"hello world");
-        let mode = fs::metadata(&dest_path).expect("metadata").permissions().mode();
+        let mode = fs::metadata(&dest_path)
+            .expect("metadata")
+            .permissions()
+            .mode();
         assert_eq!(mode & 0o777, 0o755);
     }
 
@@ -1152,7 +1155,10 @@ mod tests {
             Some("b".repeat(64))
         );
         assert_eq!(find_sha256_for_file(&sums, "Vela-1.0.0-linux.deb"), None);
-        assert_eq!(find_sha256_for_file("xyz  Vela.AppImage", "Vela.AppImage"), None);
+        assert_eq!(
+            find_sha256_for_file("xyz  Vela.AppImage", "Vela.AppImage"),
+            None
+        );
     }
 
     #[test]
@@ -1201,7 +1207,10 @@ mod tests {
         assert_eq!(written, 11);
         assert_eq!(last_progress, 11);
         assert!(!part_path.exists());
-        assert_eq!(fs::read(&dest_path).expect("read final file"), b"hello world");
+        assert_eq!(
+            fs::read(&dest_path).expect("read final file"),
+            b"hello world"
+        );
     }
 
     #[tokio::test]
@@ -1211,7 +1220,8 @@ mod tests {
         let part_path = part_path_for_destination(&dest_path);
         let stream = futures_util::stream::iter(vec![Ok::<&[u8], &str>(b"part")]);
 
-        let result = write_stream_to_destination(stream, &dest_path, Some(10), HELLO_WORLD_SHA256, |_| {})
+        let result =
+            write_stream_to_destination(stream, &dest_path, Some(10), HELLO_WORLD_SHA256, |_| {})
                 .await;
 
         assert!(result.is_err());
@@ -1229,7 +1239,8 @@ mod tests {
             Err::<&[u8], &str>("connection reset"),
         ]);
 
-        let result = write_stream_to_destination(stream, &dest_path, Some(10), HELLO_WORLD_SHA256, |_| {})
+        let result =
+            write_stream_to_destination(stream, &dest_path, Some(10), HELLO_WORLD_SHA256, |_| {})
                 .await;
 
         assert!(result.is_err());

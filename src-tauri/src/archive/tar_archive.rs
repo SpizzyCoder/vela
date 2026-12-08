@@ -62,7 +62,9 @@ impl<R: Read> Read for BoundedReader<R> {
         if allowed == 0 {
             return Err(io::Error::other(ARCHIVE_ERROR_TOO_LARGE));
         }
-        let length = buffer.len().min(usize::try_from(allowed).unwrap_or(usize::MAX));
+        let length = buffer
+            .len()
+            .min(usize::try_from(allowed).unwrap_or(usize::MAX));
         let count = self.inner.read(&mut buffer[..length])?;
         self.position += count as u64;
         Ok(count)
@@ -151,7 +153,10 @@ impl TarPlanner {
         let entry_type = entry.header().entry_type();
         let (size, link_target) = if entry_type.is_hard_link() {
             let target = self.link_target(entry)?;
-            (target.map_or(0, |(_, size)| size), target.map(|(index, _)| index))
+            (
+                target.map_or(0, |(_, size)| size),
+                target.map(|(index, _)| index),
+            )
         } else if entry_type.is_dir() || entry_type.is_symlink() || is_regular_file(entry_type) {
             (entry.size(), None)
         } else {
@@ -310,13 +315,16 @@ pub fn extract(
             let target = entry.link_name_bytes().unwrap_or_default().into_owned();
             writer.write(archive_index, &mut target.as_slice(), None, false)
         } else if entry_type.is_hard_link() {
-            let target_index = entry_plan
-                .link_target
-                .ok_or("Tar link target is missing")?;
-            match (writer.output_of(target_index), skipped_data.get(&target_index)) {
+            let target_index = entry_plan.link_target.ok_or("Tar link target is missing")?;
+            match (
+                writer.output_of(target_index),
+                skipped_data.get(&target_index),
+            ) {
                 (Some(_), _) => writer.write_hard_link(archive_index, target_index, mode),
                 (None, Some(&(start, length))) => {
-                    let file = skipped_targets.as_mut().ok_or("Tar link target is missing")?;
+                    let file = skipped_targets
+                        .as_mut()
+                        .ok_or("Tar link target is missing")?;
                     file.seek(SeekFrom::Start(start))
                         .map_err(|error| format!("Failed to read tar link target: {}", error))?;
                     writer.write(archive_index, &mut file.take(length), mode, false)
@@ -328,13 +336,13 @@ pub fn extract(
                 writer.write(archive_index, entry, mode, false)?;
             }
             if keeps_data && writer.output_of(archive_index).is_none() {
-                let file = match &mut skipped_targets {
-                    Some(file) => file,
-                    None => skipped_targets.insert(
-                        tempfile::tempfile_in(dest_dir)
-                            .map_err(|error| format!("Failed to create temporary file: {}", error))?,
-                    ),
-                };
+                let file =
+                    match &mut skipped_targets {
+                        Some(file) => file,
+                        None => skipped_targets.insert(tempfile::tempfile_in(dest_dir).map_err(
+                            |error| format!("Failed to create temporary file: {}", error),
+                        )?),
+                    };
                 let start = file
                     .seek(SeekFrom::End(0))
                     .map_err(|error| format!("Failed to write temporary file: {}", error))?;
@@ -408,7 +416,8 @@ pub(super) fn copy_into(
 /// The pax records of `entry` (extended attributes, ACLs, exact times and the like) without
 /// the path, link target, size and sparse layout, which the copy writes anew.
 fn kept_pax_records(entry: &mut tar::Entry<'_, TarReader<'_>>) -> Result<Vec<u8>, String> {
-    let failed = |error: &dyn std::fmt::Display| format!("Failed to read tar pax records: {}", error);
+    let failed =
+        |error: &dyn std::fmt::Display| format!("Failed to read tar pax records: {}", error);
     let mut records = Vec::new();
     let Some(extensions) = entry.pax_extensions().map_err(|error| failed(&error))? else {
         return Ok(records);

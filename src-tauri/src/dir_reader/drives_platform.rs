@@ -341,10 +341,7 @@ pub(super) fn network_share_name_and_uri(
         None => format!(r"{name} (\\{host})"),
     };
     let path = super::network_shares::encode_path(&share);
-    Some((
-        label,
-        format!("smb://{host}/{path}"),
-    ))
+    Some((label, format!("smb://{host}/{path}")))
 }
 
 /// Lists share connections without a drive letter, as Windows has no volume for them.
@@ -815,9 +812,15 @@ mod tests {
 
     #[test]
     fn letter_drives_put_the_letter_first() {
-        assert_eq!(letter_drive_name("C:", "Windows", "Local Disk"), "C: Windows");
+        assert_eq!(
+            letter_drive_name("C:", "Windows", "Local Disk"),
+            "C: Windows"
+        );
         assert_eq!(letter_drive_name("D:", "", "Local Disk"), "D: Local Disk");
-        assert_eq!(letter_drive_name("Y:", "", "Network Drive"), "Y: Network Drive");
+        assert_eq!(
+            letter_drive_name("Y:", "", "Network Drive"),
+            "Y: Network Drive"
+        );
     }
 
     #[cfg(target_os = "linux")]
@@ -831,10 +834,7 @@ mod tests {
     fn network_shares_get_explorer_style_names_and_uris() {
         assert_eq!(
             network_share_name_and_uri(r"\\NAS\Media", Some("Z:")),
-            Some((
-                "Z: Media".to_string(),
-                "smb://nas/Media".to_string()
-            ))
+            Some(("Z: Media".to_string(), "smb://nas/Media".to_string()))
         );
         assert_eq!(
             network_share_name_and_uri(r"\\nas\My Files\Photos\", None),
@@ -845,7 +845,10 @@ mod tests {
         );
         assert_eq!(
             network_share_name_and_uri(r"\\vefs001\homes$", Some("H:")),
-            Some(("H: homes$".to_string(), "smb://vefs001/homes%24".to_string()))
+            Some((
+                "H: homes$".to_string(),
+                "smb://vefs001/homes%24".to_string()
+            ))
         );
         assert_eq!(network_share_name_and_uri(r"\\nas", None), None);
         assert_eq!(network_share_name_and_uri(r"C:\folder", None), None);

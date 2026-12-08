@@ -80,7 +80,10 @@ pub(super) enum Edit {
     /// Like `Delete`, for entries that were extracted from the archive at `version`: fails
     /// when the archive changed since, or when an entry is a link or a special file, which the
     /// extraction did not reproduce as it is.
-    MoveOut { paths: Vec<PathBuf>, version: PlanKey },
+    MoveOut {
+        paths: Vec<PathBuf>,
+        version: PlanKey,
+    },
     Rename {
         from: PathBuf,
         to: PathBuf,
@@ -359,7 +362,10 @@ pub fn move_out(
     let version = version_of(&location.file)?;
     extract_entries(paths, destination, conflict_resolutions, sink)?;
     if remove {
-        let edit = Edit::MoveOut { paths: selection.items, version };
+        let edit = Edit::MoveOut {
+            paths: selection.items,
+            version,
+        };
         rewrite(&location, &edit, sink)?;
     }
     Ok(normalize_path(&destination.to_string_lossy()))
@@ -725,8 +731,9 @@ mod tests {
         super::super::browse::tests::write_zip(&archive, &[("ab.txt", b"a")]);
         // "ab" becomes the Shift-JIS bytes of "あ", without the UTF-8 flag.
         let mut bytes = fs::read(&archive).unwrap();
-        let starts: Vec<usize> =
-            (0..bytes.len() - 5).filter(|&at| &bytes[at..at + 6] == b"ab.txt").collect();
+        let starts: Vec<usize> = (0..bytes.len() - 5)
+            .filter(|&at| &bytes[at..at + 6] == b"ab.txt")
+            .collect();
         for start in starts {
             bytes[start..start + 2].copy_from_slice(&[0x82, 0xa0]);
         }
@@ -734,10 +741,17 @@ mod tests {
         let source = temp.path().join("Übersicht.txt");
         fs::write(&source, "u").unwrap();
 
-        let edit = Edit::Add { folder: PathBuf::new(), sources: vec![source] };
+        let edit = Edit::Add {
+            folder: PathBuf::new(),
+            sources: vec![source],
+        };
         rewrite(&located(&archive, ""), &edit, &sink()).unwrap();
         let listed = read_folder(&archive.to_string_lossy()).unwrap().unwrap();
-        let mut names: Vec<String> = listed.entries.iter().map(|entry| entry.name.clone()).collect();
+        let mut names: Vec<String> = listed
+            .entries
+            .iter()
+            .map(|entry| entry.name.clone())
+            .collect();
         names.sort();
         assert_eq!(names, ["Übersicht.txt", "あ.txt"]);
     }
@@ -749,11 +763,18 @@ mod tests {
         let archive = temp.path().join("links.zip");
         super::super::browse::tests::write_zip(&archive, &[("a.txt", b"a")]);
         fs::write(temp.path().join("target.txt"), "t").unwrap();
-        std::os::unix::fs::symlink(temp.path().join("target.txt"), temp.path().join("link.txt")).unwrap();
+        std::os::unix::fs::symlink(temp.path().join("target.txt"), temp.path().join("link.txt"))
+            .unwrap();
 
-        let edit = Edit::Add { folder: PathBuf::new(), sources: vec![temp.path().join("link.txt")] };
+        let edit = Edit::Add {
+            folder: PathBuf::new(),
+            sources: vec![temp.path().join("link.txt")],
+        };
         rewrite(&located(&archive, ""), &edit, &sink()).unwrap();
-        assert_eq!(contents(&archive), owned(&[("a.txt", "a"), ("link.txt", "t")]));
+        assert_eq!(
+            contents(&archive),
+            owned(&[("a.txt", "a"), ("link.txt", "t")])
+        );
     }
 
     #[test]
@@ -762,9 +783,13 @@ mod tests {
         let archive = temp.path().join("a.zip");
         let mut writer = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
         writer.set_comment("kept").unwrap();
-        writer.start_file("a.txt", zip::write::SimpleFileOptions::default()).unwrap();
+        writer
+            .start_file("a.txt", zip::write::SimpleFileOptions::default())
+            .unwrap();
         writer.write_all(b"a").unwrap();
-        writer.start_file("b.txt", zip::write::SimpleFileOptions::default()).unwrap();
+        writer
+            .start_file("b.txt", zip::write::SimpleFileOptions::default())
+            .unwrap();
         writer.write_all(b"b").unwrap();
         writer.finish().unwrap();
 
@@ -797,12 +822,16 @@ mod tests {
         let mut file = tar::Header::new_gnu();
         file.set_mode(0o644);
         file.set_size(1);
-        builder.append_data(&mut file, "docs/a.txt", &b"a"[..]).unwrap();
+        builder
+            .append_data(&mut file, "docs/a.txt", &b"a"[..])
+            .unwrap();
         let mut fifo = tar::Header::new_gnu();
         fifo.set_entry_type(tar::EntryType::Fifo);
         fifo.set_mode(0o644);
         fifo.set_size(0);
-        builder.append_data(&mut fifo, "docs/pipe", std::io::empty()).unwrap();
+        builder
+            .append_data(&mut fifo, "docs/pipe", std::io::empty())
+            .unwrap();
         builder.into_inner().unwrap();
 
         let fifo_zip = temp.path().join("fifo.zip");
@@ -811,21 +840,32 @@ mod tests {
         writer.write_all(b"a").unwrap();
         // Made on Unix, as the zip writer would mark it a DOS entry on Windows (whose unix
         // mode then reads as a plain file).
-        let fifo_mode = options.system(zip::System::Unix).external_attributes(0o010644 << 16);
+        let fifo_mode = options
+            .system(zip::System::Unix)
+            .external_attributes(0o010644 << 16);
         writer.start_file("docs/pipe", fifo_mode).unwrap();
         writer.finish().unwrap();
 
         for archive in [zip_path, tar_path, fifo_zip] {
             let original = fs::read(&archive).unwrap();
             let version = || version_of(&archive).unwrap();
-            let edit = Edit::MoveOut { paths: vec![PathBuf::from("docs")], version: version() };
+            let edit = Edit::MoveOut {
+                paths: vec![PathBuf::from("docs")],
+                version: version(),
+            };
             let error = rewrite(&located(&archive, ""), &edit, &sink()).unwrap_err();
             assert_eq!(error, ARCHIVE_ERROR_MOVE_INEXACT, "{}", archive.display());
             assert_eq!(fs::read(&archive).unwrap(), original);
 
-            let edit = Edit::MoveOut { paths: vec![PathBuf::from("docs/a.txt")], version: version() };
+            let edit = Edit::MoveOut {
+                paths: vec![PathBuf::from("docs/a.txt")],
+                version: version(),
+            };
             rewrite(&located(&archive, ""), &edit, &sink()).unwrap();
-            assert!(index_of(&archive).unwrap().get(Path::new("docs/a.txt")).is_none());
+            assert!(index_of(&archive)
+                .unwrap()
+                .get(Path::new("docs/a.txt"))
+                .is_none());
         }
     }
 
@@ -845,7 +885,10 @@ mod tests {
         let path = format!("{}/a.txt", normalize_path(&archive.to_string_lossy()));
         move_out(&[path], &dest, None, true, &sink()).unwrap();
         assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"a");
-        assert!(index_of(&archive).unwrap().get(Path::new("a.txt")).is_none());
+        assert!(index_of(&archive)
+            .unwrap()
+            .get(Path::new("a.txt"))
+            .is_none());
     }
 
     #[test]
@@ -857,7 +900,10 @@ mod tests {
         super::super::browse::tests::write_zip(&archive, &[("a.txt", b"newer and longer")]);
         let newer = fs::read(&archive).unwrap();
 
-        let edit = Edit::MoveOut { paths: vec![PathBuf::from("a.txt")], version: extracted_version };
+        let edit = Edit::MoveOut {
+            paths: vec![PathBuf::from("a.txt")],
+            version: extracted_version,
+        };
         let error = rewrite(&located(&archive, ""), &edit, &sink()).unwrap_err();
         assert_eq!(error, ARCHIVE_CHANGED);
         assert_eq!(fs::read(&archive).unwrap(), newer);
@@ -867,7 +913,10 @@ mod tests {
         let path = format!("{}/a.txt", normalize_path(&archive.to_string_lossy()));
         move_out(&[path], &dest, None, true, &sink()).unwrap();
         assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"newer and longer");
-        assert!(index_of(&archive).unwrap().get(Path::new("a.txt")).is_none());
+        assert!(index_of(&archive)
+            .unwrap()
+            .get(Path::new("a.txt"))
+            .is_none());
     }
 
     #[test]
@@ -877,8 +926,9 @@ mod tests {
         let duplicates = temp.path().join("duplicates.zip");
         super::super::browse::tests::write_zip(&duplicates, &[("a1.txt", b"1"), ("a2.txt", b"2")]);
         let mut bytes = fs::read(&duplicates).unwrap();
-        let starts: Vec<usize> =
-            (0..bytes.len() - 5).filter(|&at| &bytes[at..at + 6] == b"a2.txt").collect();
+        let starts: Vec<usize> = (0..bytes.len() - 5)
+            .filter(|&at| &bytes[at..at + 6] == b"a2.txt")
+            .collect();
         for start in starts {
             bytes[start + 1] = b'1';
         }
@@ -888,7 +938,9 @@ mod tests {
         let mut file = fs::File::create(&program).unwrap();
         file.write_all(b"MZ program in front").unwrap();
         let mut writer = zip::ZipWriter::new(file);
-        writer.start_file("a1.txt", zip::write::SimpleFileOptions::default()).unwrap();
+        writer
+            .start_file("a1.txt", zip::write::SimpleFileOptions::default())
+            .unwrap();
         writer.write_all(b"1").unwrap();
         writer.finish().unwrap();
 
@@ -910,9 +962,15 @@ mod tests {
         for path in [&old, &fresh, &other] {
             fs::write(path, "").unwrap();
         }
-        let two_hours_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 60 * 60);
+        let two_hours_ago =
+            std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 60 * 60);
         for path in [&old, &other] {
-            fs::File::options().write(true).open(path).unwrap().set_modified(two_hours_ago).unwrap();
+            fs::File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_modified(two_hours_ago)
+                .unwrap();
         }
 
         remove_stale_temp_files(temp.path(), ".vela-a.zip-");
@@ -958,9 +1016,17 @@ mod tests {
             .unwrap()
             .unwrap()
             .map(|record| record.unwrap())
-            .map(|record| (record.key().unwrap().to_string(), record.value_bytes().to_vec()))
+            .map(|record| {
+                (
+                    record.key().unwrap().to_string(),
+                    record.value_bytes().to_vec(),
+                )
+            })
             .collect();
-        assert_eq!(records, [("SCHILY.xattr.user.tag".to_string(), b"blue".to_vec())]);
+        assert_eq!(
+            records,
+            [("SCHILY.xattr.user.tag".to_string(), b"blue".to_vec())]
+        );
     }
 
     #[test]

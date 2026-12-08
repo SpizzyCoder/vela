@@ -134,7 +134,12 @@ mod linux {
         args.extend(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"].map(OsString::from));
         let (program_path, program_bind) = reach(program);
         let binds = read_only.iter().map(|path| reach(path).1);
-        args.extend(std::iter::once(program_bind).chain(binds).flatten().flatten());
+        args.extend(
+            std::iter::once(program_bind)
+                .chain(binds)
+                .flatten()
+                .flatten(),
+        );
         match writable {
             Some(folder) => {
                 args.extend([OsString::from("--bind"), folder.into(), folder.into()]);
@@ -223,7 +228,11 @@ mod tests {
 
         assert!(status.success(), "{}", program.display());
         assert_eq!(std::fs::read(output.join("copy")).unwrap(), b"in");
-        assert_eq!(linux::BWRAP.is_some(), sandbox_expected(), "sandbox fell back");
+        assert_eq!(
+            linux::BWRAP.is_some(),
+            sandbox_expected(),
+            "sandbox fell back"
+        );
         if linux::BWRAP.is_some() {
             assert_eq!(std::fs::read(output.join("leak")).unwrap_or_default(), b"");
             assert_eq!(std::fs::read(output.join("env")).unwrap(), b"");

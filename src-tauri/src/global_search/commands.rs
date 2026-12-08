@@ -7,7 +7,9 @@ use super::types::{
 };
 
 #[tauri::command]
-pub async fn global_search_init(app: tauri::AppHandle) -> Result<Option<GlobalSearchStatus>, String> {
+pub async fn global_search_init(
+    app: tauri::AppHandle,
+) -> Result<Option<GlobalSearchStatus>, String> {
     tauri::async_runtime::spawn_blocking(move || super::scan::global_search_init(app))
         .await
         .map_err(|join_error| format!("Global search init task failed: {join_error}"))?

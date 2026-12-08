@@ -28,8 +28,10 @@ const isHostNameValid = computed(() => isValidLanShareHostName(hostName.value));
 const mdns = computed({
   get: () => userSettingsStore.userSettings.lanShare.mdns,
   set: async (value: boolean) => {
+    // Queued before the save, so quick toggles reach the backend in click order.
+    const applied = applyLanShareMdns(userSettingsStore.userSettings.lanShare.hostName, value);
     await userSettingsStore.set('lanShare.mdns', value);
-    await applyLanShareMdns(userSettingsStore.userSettings.lanShare.hostName, value);
+    await applied;
   },
 });
 

@@ -364,7 +364,11 @@ mod beneath {
             };
             let name = c_path(Path::new(name))?;
             let fd = unsafe {
-                libc::openat(folder.as_raw_fd(), name.as_ptr(), FOLDER_FLAGS | libc::O_NOFOLLOW)
+                libc::openat(
+                    folder.as_raw_fd(),
+                    name.as_ptr(),
+                    FOLDER_FLAGS | libc::O_NOFOLLOW,
+                )
             };
             folder = opened(fd.into())?;
         }
@@ -474,16 +478,19 @@ impl ExtractionRollback {
                 relative_path.display()
             ));
         }
-        fs::remove_file(&reached.path).map_err(|error| {
-            format!("Failed to replace {}: {}", relative_path.display(), error)
-        })
+        fs::remove_file(&reached.path)
+            .map_err(|error| format!("Failed to replace {}: {}", relative_path.display(), error))
     }
 
     fn set_aside(&mut self, relative_path: &Path) -> Result<(), String> {
         let mut backup_name = relative_path.file_name().unwrap_or_default().to_os_string();
         backup_name.push(".vela-replaced");
         let backup = unique_path_with_index(
-            &self.root.path.join(relative_path).with_file_name(backup_name),
+            &self
+                .root
+                .path
+                .join(relative_path)
+                .with_file_name(backup_name),
             1,
             "backup",
             None,
@@ -572,7 +579,9 @@ impl OutputResolver<'_> {
             ConflictResolution::Skip => Ok(None),
             ConflictResolution::AutoRename => {
                 let renamed = unique_sibling_path(&full_path)?;
-                Ok(Some(path.with_file_name(renamed.file_name().unwrap_or_default())))
+                Ok(Some(
+                    path.with_file_name(renamed.file_name().unwrap_or_default()),
+                ))
             }
             ConflictResolution::Replace => {
                 ensure_replace_keeps_source(self.archive_path, &full_path)?;
@@ -778,9 +787,10 @@ pub fn finish_plan(mut entries: Vec<PlannedEntry>, root_folder: RootFolder) -> V
                 .items
                 .iter()
                 .any(|item| key.starts_with(path_key(item)));
-            if let (true, Ok(relative_path)) =
-                (selected, entry.relative_path.strip_prefix(&selection.parent))
-            {
+            if let (true, Ok(relative_path)) = (
+                selected,
+                entry.relative_path.strip_prefix(&selection.parent),
+            ) {
                 entry.relative_path = relative_path.to_path_buf();
             }
             selected
@@ -1109,7 +1119,11 @@ mod tests {
         }
     }
 
-    fn writer<'a>(archive: &'a Path, dest: &'a Path, entries: Vec<PlannedEntry>) -> EntryWriter<'a> {
+    fn writer<'a>(
+        archive: &'a Path,
+        dest: &'a Path,
+        entries: Vec<PlannedEntry>,
+    ) -> EntryWriter<'a> {
         EntryWriter::start(archive, dest, entries, None, None).unwrap()
     }
 
@@ -1170,7 +1184,11 @@ mod tests {
 
         for swap_for_symlink in [true, false] {
             let dest = temp.path().join(format!("dest-{swap_for_symlink}"));
-            let mut writer = writer(&archive, &dest, vec![planned(0, "a.txt", false), link.clone()]);
+            let mut writer = writer(
+                &archive,
+                &dest,
+                vec![planned(0, "a.txt", false), link.clone()],
+            );
             writer.write(0, &mut &b"ours"[..], None, false).unwrap();
             fs::remove_file(dest.join("a.txt")).unwrap();
             if swap_for_symlink {
@@ -1190,12 +1208,10 @@ mod tests {
         let (archive, dest) = (temp.path().join("a.tar"), temp.path().join("dest"));
         let mut link = planned(1, "b.txt", false);
         link.link_target = Some(0);
-        let mut writer = writer(
-            &archive,
-            &dest,
-            vec![planned(0, "a.txt", false), link],
-        );
-        writer.write(0, &mut &b"ours"[..], Some(0o200), false).unwrap();
+        let mut writer = writer(&archive, &dest, vec![planned(0, "a.txt", false), link]);
+        writer
+            .write(0, &mut &b"ours"[..], Some(0o200), false)
+            .unwrap();
         writer.write_hard_link(1, 0, None).unwrap();
         assert!(fs::symlink_metadata(dest.join("b.txt")).unwrap().is_file());
     }
@@ -1210,7 +1226,10 @@ mod tests {
         fs::set_permissions(dest.join("staged"), fs::Permissions::from_mode(0o4200)).unwrap();
 
         writer.publish_staged(0, Path::new("staged")).unwrap();
-        let mode = fs::symlink_metadata(dest.join("a.txt")).unwrap().permissions().mode();
+        let mode = fs::symlink_metadata(dest.join("a.txt"))
+            .unwrap()
+            .permissions()
+            .mode();
         assert_eq!(mode & 0o7777, 0o200);
         assert!(!dest.join("staged").exists());
     }

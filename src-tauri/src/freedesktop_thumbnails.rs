@@ -540,8 +540,11 @@ fn run_thumbnailer(
         .ok_or_else(|| ThumbnailerError::Unavailable("Thumbnailer has no command".to_string()))?;
     let program_path = crate::sandbox::find_program(program)
         .ok_or_else(|| ThumbnailerError::Unavailable(format!("{program} is not installed")))?;
-    let mut command =
-        crate::sandbox::command(&program_path, &[&source.real_path], Some(output_folder.path()));
+    let mut command = crate::sandbox::command(
+        &program_path,
+        &[&source.real_path],
+        Some(output_folder.path()),
+    );
     command.args(program_args);
 
     let _slot = RunningSlot::acquire();

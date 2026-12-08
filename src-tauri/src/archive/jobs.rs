@@ -125,7 +125,11 @@ impl ArchiveJobRequest {
                 entry_paths,
                 destination_dir,
                 ..
-            } => entry_paths.iter().chain([destination_dir]).cloned().collect(),
+            } => entry_paths
+                .iter()
+                .chain([destination_dir])
+                .cloned()
+                .collect(),
             Self::DeleteFromArchive { entry_paths, .. } => entry_paths.clone(),
             Self::RenameInArchive { entry_path, .. } => vec![entry_path.clone()],
             Self::NewItemInArchive { folder, .. } => vec![folder.clone()],
@@ -186,8 +190,7 @@ impl ProgressSink {
     }
 
     #[cfg(test)]
-    pub fn for_test_with_progress() -> (Self, tokio::sync::mpsc::UnboundedReceiver<(u32, String)>)
-    {
+    pub fn for_test_with_progress() -> (Self, tokio::sync::mpsc::UnboundedReceiver<(u32, String)>) {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
         let sink = Self {
             cancel: Arc::new(AtomicBool::new(false)),
@@ -240,7 +243,8 @@ pub(super) fn named_folder_destination(archive: &Path) -> Result<PathBuf, String
     let parent = dunce::canonicalize(parent)
         .map_err(|error| format!("Failed to resolve archive folder: {}", error))?;
     let destination = parent.join(&stem);
-    if std::fs::symlink_metadata(&destination).is_ok_and(|metadata| metadata.file_type().is_symlink())
+    if std::fs::symlink_metadata(&destination)
+        .is_ok_and(|metadata| metadata.file_type().is_symlink())
     {
         return Err(format!(
             "Cannot extract into {}: it is a link",
@@ -413,7 +417,12 @@ fn run_archive_job_blocking(
                 )
                 .map(Some)
             } else {
-                browse::extract_entries(&entry_paths, &destination, conflict_resolutions.as_ref(), sink)?;
+                browse::extract_entries(
+                    &entry_paths,
+                    &destination,
+                    conflict_resolutions.as_ref(),
+                    sink,
+                )?;
                 Ok(Some(normalize_path(&destination.to_string_lossy())))
             }
         }
@@ -421,9 +430,7 @@ fn run_archive_job_blocking(
             folder,
             source_paths,
         } => rewrite::add(&folder, &source_paths, sink).map(Some),
-        ArchiveJobRequest::DeleteFromArchive {
-            entry_paths,
-        } => {
+        ArchiveJobRequest::DeleteFromArchive { entry_paths } => {
             rewrite::delete(&entry_paths, sink).map(Some)
         }
         ArchiveJobRequest::RenameInArchive {
@@ -444,7 +451,8 @@ pub async fn start_archive_job(
     request: ArchiveJobRequest,
     job_id: Option<String>,
 ) -> Result<String, String> {
-    let job_paths = crate::drive_removal::JobPaths::register(request.paths().iter().map(String::as_str))?;
+    let job_paths =
+        crate::drive_removal::JobPaths::register(request.paths().iter().map(String::as_str))?;
     let job_id = job_id.unwrap_or_else(new_archive_job_id);
     let cancel = Arc::new(AtomicBool::new(false));
     {

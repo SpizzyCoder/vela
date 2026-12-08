@@ -133,11 +133,7 @@ mod tests {
             b"target",
         )
         .expect("launch target");
-        fs::write(
-            install_directory.join("vela.exe"),
-            b"application",
-        )
-        .expect("application");
+        fs::write(install_directory.join("vela.exe"), b"application").expect("application");
         fs::write(install_directory.join("uninstall.exe"), b"uninstaller").expect("uninstaller");
 
         remove_owned_deployment_files(&install_directory).expect("deployment cleanup");

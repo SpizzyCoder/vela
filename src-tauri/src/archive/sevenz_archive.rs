@@ -36,17 +36,22 @@ fn to_password(password: Option<&[u8]>) -> Password {
 fn read_archive(path: &Path, password: &Password) -> Result<(fs::File, Archive), String> {
     let mut file =
         fs::File::open(path).map_err(|error| format!("Failed to open archive: {}", error))?;
-    let archive = Archive::read_with_memory_limit(&mut file, password, MAX_HEADER_KB)
-        .map_err(|error| match error {
-            sevenz_rust2::Error::MaxMemLimited { .. } => ARCHIVE_ERROR_TOO_MANY_ENTRIES.to_string(),
-            sevenz_rust2::Error::PasswordRequired if password.is_empty() => {
-                "Archive needs a password".to_string()
+    let archive =
+        Archive::read_with_memory_limit(&mut file, password, MAX_HEADER_KB).map_err(|error| {
+            match error {
+                sevenz_rust2::Error::MaxMemLimited { .. } => {
+                    ARCHIVE_ERROR_TOO_MANY_ENTRIES.to_string()
+                }
+                sevenz_rust2::Error::PasswordRequired if password.is_empty() => {
+                    "Archive needs a password".to_string()
+                }
+                sevenz_rust2::Error::PasswordRequired
+                | sevenz_rust2::Error::MaybeBadPassword(_) => {
+                    ARCHIVE_ERROR_WRONG_PASSWORD.to_string()
+                }
+                _ if !password.is_empty() => ARCHIVE_ERROR_WRONG_PASSWORD.to_string(),
+                other => format!("Failed to read 7z archive: {}", other),
             }
-            sevenz_rust2::Error::PasswordRequired | sevenz_rust2::Error::MaybeBadPassword(_) => {
-                ARCHIVE_ERROR_WRONG_PASSWORD.to_string()
-            }
-            _ if !password.is_empty() => ARCHIVE_ERROR_WRONG_PASSWORD.to_string(),
-            other => format!("Failed to read 7z archive: {}", other),
         })?;
     Ok((file, archive))
 }
@@ -120,7 +125,10 @@ fn is_exact(entry: &ArchiveEntry) -> bool {
     if !entry.has_windows_attributes || attributes & UNIX_EXTENSION_ATTRIBUTE == 0 {
         return true;
     }
-    matches!((attributes >> 16) & UNIX_FILE_TYPE_MASK, 0 | 0o040000 | 0o100000)
+    matches!(
+        (attributes >> 16) & UNIX_FILE_TYPE_MASK,
+        0 | 0o040000 | 0o100000
+    )
 }
 
 pub fn extract(path: &Path, dest_dir: &Path, options: ExtractOptions<'_>) -> Result<(), String> {
@@ -203,7 +211,8 @@ pub(super) fn copy_into(
         if entry.is_anti_item() {
             return Ok(());
         }
-        let Some(target_path) = new_path(&safe_entry_path(Path::new(entry.name()))?, is_exact(entry))?
+        let Some(target_path) =
+            new_path(&safe_entry_path(Path::new(entry.name()))?, is_exact(entry))?
         else {
             return Ok(());
         };
@@ -231,13 +240,14 @@ pub(super) fn copy_into(
             &password,
             &mut file,
         );
-        let result = decoder.for_each_entries(&mut |entry, reader| match copy(entry, Some(reader)) {
-            Ok(()) => Ok(true),
-            Err(message) => {
-                failure = Some(message);
-                Ok(false)
-            }
-        });
+        let result =
+            decoder.for_each_entries(&mut |entry, reader| match copy(entry, Some(reader)) {
+                Ok(()) => Ok(true),
+                Err(message) => {
+                    failure = Some(message);
+                    Ok(false)
+                }
+            });
         if let Some(message) = failure {
             return Err(message);
         }

@@ -178,9 +178,7 @@ impl Connection {
                 let _ = GetOverlappedResult(self.pipe.0, &overlapped, &mut transferred, true);
                 return Err(match woken {
                     Wake::Quit => Failure::Quit,
-                    Wake::TimedOut => {
-                        Failure::Unavailable("Vela stopped responding".to_string())
-                    }
+                    Wake::TimedOut => Failure::Unavailable("Vela stopped responding".to_string()),
                     Wake::Signaled | Wake::Failed => {
                         Failure::Unavailable("waiting on the pipe failed".to_string())
                     }
