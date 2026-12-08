@@ -1277,7 +1277,8 @@
       "createLink": "Создать ссылку",
       "open": "Открыть",
       "openInNewPane": "Открыть в новой панели",
-      "copyAsPath": "Копировать как путь"
+      "copyAsPath": "Копировать как путь",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "Символическая ссылка",

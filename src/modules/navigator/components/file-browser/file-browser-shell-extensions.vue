@@ -5,45 +5,24 @@ Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import type { DirEntry } from '@/types/dir-entry';
 import { ContextMenuSub } from 'reka-ui';
 import {
   ContextMenuItem,
+  ContextMenuLabel,
   ContextMenuSeparator,
   ContextMenuSubTrigger,
   ContextMenuSubContent,
 } from '@/components/ui/context-menu';
 import { DotLoader } from '@/components/ui/dot-loader';
-
-type MenuItemSource = 'legacy' | 'modern';
-
-interface ShellContextMenuItem {
-  id: number;
-  name: string;
-  verb: string | null;
-  icon: string | null;
-  children: ShellContextMenuItem[] | null;
-  source?: MenuItemSource;
-  isSeparator?: false;
-}
-
-interface MenuSeparatorItem {
-  id: 0;
-  name: string;
-  verb: null;
-  icon: null;
-  children: null;
-  isSeparator: true;
-}
-
-type MenuListItem = ShellContextMenuItem | MenuSeparatorItem;
-
-interface GetShellContextMenuResult {
-  success: boolean;
-  items: ShellContextMenuItem[];
-  error: string | null;
-}
+import {
+  getCachedShellMenu,
+  loadShellMenu,
+  type ShellMenu,
+  type ShellMenuItem,
+} from './utils/shell-menu';
 
 interface OpenWithResult {
   success: boolean;
@@ -54,8 +33,9 @@ const props = defineProps<{
   selectedEntries: DirEntry[];
 }>();
 
+const { t } = useI18n();
+const menu = ref<ShellMenu | null>(null);
 const isLoading = ref(props.selectedEntries.length > 0);
-const menuItems = ref<MenuListItem[]>([]);
 const loadingRow = ref<HTMLElement | null>(null);
 const listMaxHeight = ref<string>();
 
@@ -74,111 +54,31 @@ function roomBelowLoader() {
   return `${Math.max(room, MIN_LIST_HEIGHT)}px`;
 }
 
-function normalizeMenuItemName(name: string) {
-  return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
-}
-
-function filterMenuItems(items: ShellContextMenuItem[], source: MenuItemSource): ShellContextMenuItem[] {
-  return items
-    .filter(item => item.name && !item.name.startsWith('-'))
-    .filter(item => item.id > 0 || (item.children && item.children.length > 0))
-    .map(item => ({
-      ...item,
-      source,
-      children: item.children ? filterMenuItems(item.children, source) : null,
-    }));
-}
-
-function uniqueModernItems(
-  modernItems: ShellContextMenuItem[],
-  legacyItems: ShellContextMenuItem[],
-) {
-  const legacyNames = new Set(
-    legacyItems.map(item => normalizeMenuItemName(item.name)),
-  );
-
-  return modernItems.filter(item => !legacyNames.has(normalizeMenuItemName(item.name)));
-}
-
-function buildCombinedMenuItems(
-  modernItems: ShellContextMenuItem[],
-  legacyItems: ShellContextMenuItem[],
-): MenuListItem[] {
-  if (modernItems.length === 0) {
-    return legacyItems;
+function showMenu(loadedMenu: ShellMenu) {
+  if (isLoading.value) {
+    listMaxHeight.value = roomBelowLoader();
   }
 
-  if (legacyItems.length === 0) {
-    return modernItems;
-  }
-
-  return [
-    ...modernItems,
-    {
-      id: 0,
-      name: '__separator__',
-      verb: null,
-      icon: null,
-      children: null,
-      isSeparator: true,
-    },
-    ...legacyItems,
-  ];
+  menu.value = loadedMenu.strip.length > 0 || loadedMenu.list.length > 0 ? loadedMenu : null;
+  isLoading.value = false;
 }
 
-async function loadShellContextMenu() {
+// A cached menu of a file of the same type shows at once and is then replaced by a
+// fresh one, which differs at most in a few names or commands.
+async function loadMenu() {
   const entries = props.selectedEntries;
   if (entries.length === 0) return;
 
-  isLoading.value = true;
-
-  try {
-    const [legacyResult, modernResult] = await Promise.all([
-      invoke<GetShellContextMenuResult>('get_shell_context_menu', {
-        filePath: entries[0].path,
-      }).catch(invokeError => ({
-        success: false,
-        items: [],
-        error: String(invokeError),
-      })),
-      invoke<GetShellContextMenuResult>('get_modern_context_menu', {
-        filePaths: entries.map(entry => entry.path),
-      }).catch(invokeError => ({
-        success: false,
-        items: [],
-        error: String(invokeError),
-      })),
-    ]);
-
-    if (!legacyResult.success) {
-      console.error('Failed to load shell context menu:', legacyResult.error);
-    }
-
-    if (!modernResult.success) {
-      console.error('Failed to load modern context menu:', modernResult.error);
-    }
-
-    const legacyItems = legacyResult.success
-      ? filterMenuItems(legacyResult.items, 'legacy')
-      : [];
-    const modernItems = modernResult.success
-      ? uniqueModernItems(filterMenuItems(modernResult.items, 'modern'), legacyItems)
-      : [];
-
-    listMaxHeight.value = roomBelowLoader();
-    menuItems.value = buildCombinedMenuItems(modernItems, legacyItems);
-  }
-  finally {
-    isLoading.value = false;
-  }
+  const cached = getCachedShellMenu(entries);
+  if (cached) showMenu(cached.menu);
+  showMenu(await loadShellMenu(entries));
 }
 
 onMounted(() => {
-  loadShellContextMenu();
+  loadMenu();
 });
 
-async function invokeMenuItem(item: MenuListItem) {
-  if (item.isSeparator) return;
+async function invokeMenuItem(item: ShellMenuItem) {
   if (props.selectedEntries.length === 0 || !item.id) return;
 
   try {
@@ -186,6 +86,7 @@ async function invokeMenuItem(item: MenuListItem) {
       const result = await invoke<OpenWithResult>('invoke_modern_context_menu_item', {
         filePaths: props.selectedEntries.map(entry => entry.path),
         commandId: item.id,
+        commandName: item.name,
       });
 
       if (!result.success) {
@@ -200,6 +101,7 @@ async function invokeMenuItem(item: MenuListItem) {
         filePath: entry.path,
         commandId: item.id,
         commandVerb: item.verb,
+        commandName: item.name,
       });
 
       if (!result.success) {
@@ -215,7 +117,7 @@ async function invokeMenuItem(item: MenuListItem) {
 </script>
 
 <template>
-  <template v-if="isLoading || menuItems.length > 0">
+  <template v-if="isLoading || menu">
     <ContextMenuSeparator />
     <div
       v-if="isLoading"
@@ -225,16 +127,38 @@ async function invokeMenuItem(item: MenuListItem) {
       <DotLoader variant="read" />
     </div>
     <div
-      v-else
+      v-else-if="menu"
       class="shell-extensions__list"
       :style="{ maxHeight: listMaxHeight }"
     >
-      <template
-        v-for="item in menuItems"
-        :key="item.isSeparator ? item.name : `${item.source}-${item.id}-${item.name}`"
+      <ContextMenuLabel>{{ t('fileBrowser.actions.apps') }}</ContextMenuLabel>
+      <div
+        v-if="menu.strip.length > 0"
+        class="shell-extensions__strip"
+        role="group"
+        :aria-label="t('fileBrowser.actions.apps')"
       >
-        <ContextMenuSeparator v-if="item.isSeparator" />
-        <ContextMenuSub v-else-if="item.children && item.children.length > 0">
+        <ContextMenuItem
+          v-for="item in menu.strip"
+          :key="`${item.source}-${item.name}`"
+          class="shell-extensions__strip-item"
+          :aria-label="item.name"
+          :text-value="item.name"
+          :title="item.name"
+          @select="invokeMenuItem(item)"
+        >
+          <img
+            :src="item.icon ?? undefined"
+            class="shell-extensions__icon-img"
+            alt=""
+          >
+        </ContextMenuItem>
+      </div>
+      <template
+        v-for="item in menu.list"
+        :key="`${item.source}-${item.name}`"
+      >
+        <ContextMenuSub v-if="item.children && item.children.length > 0">
           <ContextMenuSubTrigger class="shell-extensions__item">
             <span class="shell-extensions__icon">
               <img
@@ -248,7 +172,7 @@ async function invokeMenuItem(item: MenuListItem) {
           <ContextMenuSubContent class="shell-extensions__submenu">
             <ContextMenuItem
               v-for="child in item.children"
-              :key="child.id"
+              :key="child.name"
               class="shell-extensions__item"
               @select="invokeMenuItem(child)"
             >
@@ -293,6 +217,20 @@ async function invokeMenuItem(item: MenuListItem) {
 .shell-extensions__list {
   overflow: hidden auto;
   scrollbar-width: thin;
+}
+
+.shell-extensions__strip {
+  display: flex;
+  flex-wrap: wrap;
+  padding: var(--vela-space-2) var(--vela-space-3);
+  gap: var(--vela-space-2);
+}
+
+.shell-extensions__strip .shell-extensions__strip-item {
+  width: var(--vela-control);
+  height: var(--vela-control);
+  justify-content: center;
+  padding: 0;
 }
 
 .shell-extensions__submenu {

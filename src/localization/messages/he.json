@@ -1279,7 +1279,8 @@
       "removeFromFavorites": "הסר מהמועדפים",
       "open": "פתיחה",
       "openInNewPane": "פתיחה בחלונית חדשה",
-      "copyAsPath": "העתקה כנתיב"
+      "copyAsPath": "העתקה כנתיב",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "קישור סימבולי",

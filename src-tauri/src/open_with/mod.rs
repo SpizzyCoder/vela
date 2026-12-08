@@ -332,14 +332,20 @@ pub fn invoke_shell_context_menu_item(
     file_path: String,
     command_id: u32,
     command_verb: Option<String>,
+    command_name: Option<String>,
 ) -> OpenWithResult {
     #[cfg(target_os = "windows")]
     {
-        windows::invoke_shell_command(&file_path, command_id, command_verb.as_deref())
+        windows::invoke_shell_command(
+            &file_path,
+            command_id,
+            command_verb.as_deref(),
+            command_name.as_deref(),
+        )
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = (file_path, command_id, command_verb);
+        let _ = (file_path, command_id, command_verb, command_name);
         OpenWithResult {
             success: false,
             error: Some("Shell context menu is only supported on Windows".to_string()),
@@ -384,14 +390,22 @@ pub fn open_native_properties(file_paths: Vec<String>) -> OpenWithResult {
 }
 
 #[tauri::command]
-pub fn invoke_modern_context_menu_item(file_paths: Vec<String>, command_id: u32) -> OpenWithResult {
+pub fn invoke_modern_context_menu_item(
+    file_paths: Vec<String>,
+    command_id: u32,
+    command_name: Option<String>,
+) -> OpenWithResult {
     #[cfg(target_os = "windows")]
     {
-        windows::invoke_modern_context_menu_item_impl(&file_paths, command_id)
+        windows::invoke_modern_context_menu_item_impl(
+            &file_paths,
+            command_id,
+            command_name.as_deref(),
+        )
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = (file_paths, command_id);
+        let _ = (file_paths, command_id, command_name);
         OpenWithResult {
             success: false,
             error: Some("Modern context menu is only supported on Windows".to_string()),

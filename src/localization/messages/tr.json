@@ -1243,7 +1243,8 @@
       "createLink": "Bağlantı oluştur",
       "open": "Aç",
       "openInNewPane": "Yeni bölmede aç",
-      "copyAsPath": "Yol olarak kopyala"
+      "copyAsPath": "Yol olarak kopyala",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "Sembolik bağlantı",

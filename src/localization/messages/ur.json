@@ -1277,7 +1277,8 @@
       "createLink": "لنک بنائیں",
       "open": "کھولیں",
       "openInNewPane": "نئے پین میں کھولیں",
-      "copyAsPath": "بطور راستہ نقل کریں"
+      "copyAsPath": "بطور راستہ نقل کریں",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "علامتی لنک",

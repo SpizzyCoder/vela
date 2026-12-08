@@ -1243,7 +1243,8 @@
       "createLink": "Tạo liên kết",
       "open": "Mở",
       "openInNewPane": "Mở trong khung mới",
-      "copyAsPath": "Sao chép dưới dạng đường dẫn"
+      "copyAsPath": "Sao chép dưới dạng đường dẫn",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "Liên kết tượng trưng",

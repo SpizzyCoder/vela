@@ -35,6 +35,8 @@ import { blurFocusedDirEntry } from '@/modules/navigator/utils/blur-focused-dir-
 import { useTerminalsStore } from '@/stores/runtime/terminals';
 import { useDirSizesStore } from '@/stores/runtime/dir-sizes';
 import { useNavigatorSelectionStore } from '@/stores/runtime/navigator-selection';
+import { usePlatformStore } from '@/stores/runtime/platform';
+import { prefetchShellMenu } from '@/modules/navigator/components/file-browser/utils/shell-menu';
 import { useUndoHistoryStore } from '@/stores/runtime/undo-history';
 import { FileBrowser } from '@/modules/navigator/components/file-browser';
 import { isFileBrowserEmptyAreaClickTarget } from '@/modules/navigator/components/file-browser/utils/file-browser-empty-area-click-target';
@@ -138,6 +140,7 @@ const terminalsStore = useTerminalsStore();
 const dirSizesStore = useDirSizesStore();
 provideNavigatorImageThumbnails();
 const navigatorSelectionStore = useNavigatorSelectionStore();
+const platformStore = usePlatformStore();
 const { t } = useI18n();
 const activeFileBrowserDragState = useActiveFileBrowserDragState();
 const {
@@ -292,6 +295,10 @@ const selectedEntries = ref<DirEntry[]>([]);
 
 watch(selectedEntries, (entries) => {
   navigatorSelectionStore.setSelectedDirEntries(entries);
+
+  if (platformStore.isWindows) {
+    prefetchShellMenu(entries);
+  }
 }, { deep: true });
 
 const currentDirEntry = ref<DirEntry | null>(

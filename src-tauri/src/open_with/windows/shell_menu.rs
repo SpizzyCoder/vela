@@ -12,9 +12,10 @@ use crate::open_with::windows::icon_utils::hbitmap_to_base64_png;
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
+use std::sync::OnceLock;
 use windows::core::PCWSTR;
 use windows::core::PSTR;
-use windows::Win32::Foundation::{ERROR_CANCELLED, HWND, TRUE};
+use windows::Win32::Foundation::{ERROR_CANCELLED, FALSE, HINSTANCE, HWND, TRUE};
 use windows::Win32::System::Com::{
     CoInitializeEx, CoTaskMemFree, CoUninitialize, CreateBindCtx, IBindCtx,
     COINIT_APARTMENTTHREADED,
@@ -29,11 +30,14 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreatePopupMenu, DestroyMenu, GetMenuDefaultItem, GetMenuItemCount, GetMenuItemInfoW,
-    GET_MENU_DEFAULT_ITEM_FLAGS, HMENU, MENUITEMINFOW, MIIM_BITMAP, MIIM_ID, MIIM_STRING,
-    MIIM_SUBMENU, SW_SHOWNORMAL,
+    LoadStringW, GET_MENU_DEFAULT_ITEM_FLAGS, HMENU, MENUITEMINFOW, MIIM_BITMAP, MIIM_ID,
+    MIIM_STRING, MIIM_SUBMENU, SW_SHOWNORMAL,
 };
 
+// Commands Vela already has in its own menu.
 const EXCLUDED_VERBS: &[&str] = &[
+    "open",
+    "openas",
     "cut",
     "copy",
     "paste",
@@ -41,7 +45,15 @@ const EXCLUDED_VERBS: &[&str] = &[
     "rename",
     "link",
     "properties",
+    "copyaspath",
+    "pintohome",
+    "pintohomefile",
+    "unpinfromhome",
+    "windows.modernshare",
 ];
+
+// shell32.dll string that titles the Windows "Open with" submenu.
+const OPEN_WITH_TITLE_STRING_ID: u32 = 5376;
 
 const UNSUPPORTED_VERBS: &[&str] = &["pintostartscreen"];
 
@@ -423,6 +435,87 @@ fn is_excluded_menu_title(menu_text: &str) -> bool {
     )
 }
 
+fn open_with_submenu_title() -> Option<&'static str> {
+    static TITLE: OnceLock<Option<String>> = OnceLock::new();
+    TITLE
+        .get_or_init(|| unsafe {
+            use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+
+            let shell32 = GetModuleHandleW(windows::core::w!("shell32.dll")).ok()?;
+            let mut buffer: [u16; 128] = [0; 128];
+            let length = LoadStringW(
+                HINSTANCE(shell32.0),
+                OPEN_WITH_TITLE_STRING_ID,
+                windows::core::PWSTR(buffer.as_mut_ptr()),
+                buffer.len() as i32,
+            );
+            (length > 0)
+                .then(|| String::from_utf16_lossy(&buffer[..length as usize]).replace('&', ""))
+        })
+        .as_deref()
+}
+
+// Item text without the "&" accelerator marks.
+unsafe fn menu_item_text(hmenu: HMENU, item: u32, by_position: bool) -> Option<String> {
+    let mut text_buffer: [u16; 256] = [0; 256];
+    let mut mii: MENUITEMINFOW = std::mem::zeroed();
+    mii.cbSize = std::mem::size_of::<MENUITEMINFOW>() as u32;
+    mii.fMask = MIIM_STRING;
+    mii.dwTypeData = windows::core::PWSTR(text_buffer.as_mut_ptr());
+    mii.cch = text_buffer.len() as u32;
+
+    let by_position = if by_position { TRUE } else { FALSE };
+    GetMenuItemInfoW(hmenu, item, by_position, &mut mii).ok()?;
+
+    let text_len = text_buffer.iter().position(|&c| c == 0).unwrap_or(0);
+    let text = String::from_utf16_lossy(&text_buffer[..text_len]).replace('&', "");
+    (!text.is_empty()).then_some(text)
+}
+
+// Command ids of the items called `name`, searched through all submenus.
+unsafe fn collect_command_ids_by_name(hmenu: HMENU, name: &str, command_ids: &mut Vec<u32>) {
+    for menu_index in 0..GetMenuItemCount(hmenu).max(0) as u32 {
+        let mut mii: MENUITEMINFOW = std::mem::zeroed();
+        mii.cbSize = std::mem::size_of::<MENUITEMINFOW>() as u32;
+        mii.fMask = MIIM_ID | MIIM_SUBMENU;
+        if GetMenuItemInfoW(hmenu, menu_index, TRUE, &mut mii).is_err() {
+            continue;
+        }
+
+        if !mii.hSubMenu.is_invalid() {
+            collect_command_ids_by_name(mii.hSubMenu, name, command_ids);
+        } else if menu_item_text(hmenu, menu_index, true).as_deref() == Some(name) {
+            command_ids.push(mii.wID);
+        }
+    }
+}
+
+// The list in the UI may come from another file of the same type, where the ids can differ.
+// Keep the id while its item still has the expected name, otherwise look the name up.
+// A name that is missing or used twice gives None, so no wrong command runs.
+unsafe fn resolve_command_id(
+    hmenu: HMENU,
+    command_id: u32,
+    command_name: Option<&str>,
+) -> Option<u32> {
+    let Some(name) = command_name else {
+        return Some(command_id);
+    };
+
+    if command_id != 0 && menu_item_text(hmenu, command_id, false).as_deref() == Some(name) {
+        return Some(command_id);
+    }
+
+    let mut command_ids = Vec::new();
+    collect_command_ids_by_name(hmenu, name, &mut command_ids);
+    command_ids.sort_unstable();
+    command_ids.dedup();
+    match command_ids.as_slice() {
+        [command_id] => Some(*command_id),
+        _ => None,
+    }
+}
+
 unsafe fn extract_menu_items(
     context_menu: &IContextMenu,
     hmenu: windows::Win32::UI::WindowsAndMessaging::HMENU,
@@ -431,34 +524,27 @@ unsafe fn extract_menu_items(
     let menu_count = GetMenuItemCount(hmenu);
 
     for menu_index in 0..menu_count {
-        let mut text_buffer: [u16; 256] = [0; 256];
         let mut mii: MENUITEMINFOW = std::mem::zeroed();
         mii.cbSize = std::mem::size_of::<MENUITEMINFOW>() as u32;
-        mii.fMask = MIIM_ID | MIIM_STRING | MIIM_SUBMENU | MIIM_BITMAP;
-        mii.dwTypeData = windows::core::PWSTR(text_buffer.as_mut_ptr());
-        mii.cch = text_buffer.len() as u32;
+        mii.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_BITMAP;
 
         if GetMenuItemInfoW(hmenu, menu_index as u32, TRUE, &mut mii).is_err() {
             continue;
         }
 
-        let text_len = text_buffer.iter().position(|&c| c == 0).unwrap_or(0);
-        if text_len == 0 {
+        let Some(menu_text) = menu_item_text(hmenu, menu_index as u32, true) else {
             continue;
-        }
-
-        let menu_text = String::from_utf16_lossy(&text_buffer[..text_len]);
-        let menu_text = menu_text.replace("&", "");
-
-        if menu_text.is_empty() {
-            continue;
-        }
+        };
 
         if is_excluded_menu_title(&menu_text) {
             continue;
         }
 
         if !mii.hSubMenu.is_invalid() {
+            if open_with_submenu_title() == Some(menu_text.as_str()) {
+                continue;
+            }
+
             let children = extract_menu_items(context_menu, mii.hSubMenu);
             if !children.is_empty() {
                 let icon = if !mii.hbmpItem.is_invalid() {
@@ -978,6 +1064,7 @@ pub fn invoke_shell_command(
     file_path: &str,
     command_id: u32,
     command_verb: Option<&str>,
+    command_name: Option<&str>,
 ) -> OpenWithResult {
     let path = Path::new(file_path);
     if !path.exists() {
@@ -1016,6 +1103,7 @@ pub fn invoke_shell_command(
                     };
                 }
 
+                let command_id = resolve_command_id(hmenu, command_id, command_name).unwrap_or(0);
                 let invoke_result = if command_id == 0 {
                     if let Some(verb) = command_verb {
                         invoke_context_menu_command_by_verb(menu, verb)

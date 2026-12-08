@@ -1243,7 +1243,8 @@
       "createLink": "创建链接",
       "open": "打开",
       "openInNewPane": "在新窗格中打开",
-      "copyAsPath": "复制为路径"
+      "copyAsPath": "复制为路径",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "符号链接",

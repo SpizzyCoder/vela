@@ -1245,7 +1245,8 @@
       "createLink": "Crear enlace",
       "open": "Abrir",
       "openInNewPane": "Abrir en un panel nuevo",
-      "copyAsPath": "Copiar como ruta"
+      "copyAsPath": "Copiar como ruta",
+      "apps": "Apps"
     },
     "linkTypes": {
       "symlink": "Enlace simbólico",
