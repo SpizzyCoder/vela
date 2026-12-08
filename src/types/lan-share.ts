@@ -30,6 +30,8 @@ export type LanShareResult = {
   address: string;
   mdns_address: string | null;
   ios_address: string | null;
+  /** Higher is newer; an older result is ignored. */
+  revision: number;
   has_password: boolean;
   allow_upload: boolean;
   https_only: boolean;
@@ -44,6 +46,8 @@ export type LanShareSession = {
   mdnsAddress?: string;
   iosAddress?: string;
   qrDataUrl: string | null;
+  /** Revision of the backend result the links and options come from. */
+  revision: number;
   options: LanShareOptions;
   mode: LanShareMode;
   sharedPath: string;

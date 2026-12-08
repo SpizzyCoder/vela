@@ -38,6 +38,8 @@ pub(super) struct ShareOptions {
     pub(super) password_hash: Option<[u8; 32]>,
     pub(super) stop_after_secs: Option<u64>,
     pub(super) stop_at: Option<SystemTime>,
+    /// Cancelled (and replaced) when upload is turned off; ends the running uploads.
+    pub(super) upload_stop: CancellationToken,
 }
 
 pub(super) type SharedOptions = Arc<RwLock<ShareOptions>>;
@@ -112,6 +114,8 @@ pub struct LanShareResult {
     pub address: String,
     pub mdns_address: Option<String>,
     pub ios_address: Option<String>,
+    /// Counts up with every result; the app ignores a result older than the one it has.
+    pub revision: u64,
     pub has_password: bool,
     pub allow_upload: bool,
     pub https_only: bool,

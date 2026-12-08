@@ -7,8 +7,9 @@ import { ref } from 'vue';
 import type { LanShareMode, LanShareResult, LanShareSession } from '@/types/lan-share';
 
 /** The links and options of a backend result, in the shape of a session. */
-export function sessionFieldsOf(result: LanShareResult): Pick<LanShareSession, 'address' | 'mdnsAddress' | 'iosAddress' | 'options'> {
+export function sessionFieldsOf(result: LanShareResult): Pick<LanShareSession, 'address' | 'mdnsAddress' | 'iosAddress' | 'revision' | 'options'> {
   return {
+    revision: result.revision,
     address: result.address,
     mdnsAddress: result.mdns_address ?? undefined,
     iosAddress: result.ios_address ?? undefined,
@@ -80,7 +81,8 @@ export const useLanShareStore = defineStore('lan-share', () => {
     for (const result of results) {
       const session = sessions.value.find(item => item.id === result.id);
 
-      if (session) {
+      // A late event must not bring back older links or options.
+      if (session && result.revision > session.revision) {
         Object.assign(session, sessionFieldsOf(result));
       }
     }

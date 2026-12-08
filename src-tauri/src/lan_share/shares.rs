@@ -7,7 +7,7 @@ use std::sync::PoisonError;
 
 use axum::body::Body;
 use axum::extract::{Request, State};
-use axum::http::{header, HeaderMap, HeaderValue, StatusCode, Uri};
+use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::Router;
 use base64::Engine;
@@ -73,16 +73,43 @@ fn has_password(headers: &HeaderMap, expected: &[u8; 32]) -> bool {
         == 0
 }
 
-fn unauthorized() -> Response {
+/// The realm is the share name: browsers keep one password per realm, so two shares with
+/// different passwords do not overwrite each other.
+fn unauthorized(name: &str) -> Response {
     (
         StatusCode::UNAUTHORIZED,
         [(
             header::WWW_AUTHENTICATE,
-            "Basic realm=\"Vela\", charset=\"UTF-8\"",
+            format!("Basic realm=\"Vela {name}\", charset=\"UTF-8\""),
         )],
         "Password required",
     )
         .into_response()
+}
+
+/// A browser sends `Origin` with every upload; one from another site is refused, so a page
+/// elsewhere cannot upload with the password the browser remembers. The own address is the
+/// HTTP/2 authority or the `Host` header.
+fn is_same_origin(request: &Request) -> bool {
+    let Some(origin) = request.headers().get(header::ORIGIN) else {
+        return true;
+    };
+    let origin_host = origin
+        .to_str()
+        .ok()
+        .and_then(|origin| origin.split_once("://"))
+        .map(|(_, host)| host);
+    let own_host = request
+        .uri()
+        .authority()
+        .map(|authority| authority.as_str())
+        .or_else(|| {
+            request
+                .headers()
+                .get(header::HOST)
+                .and_then(|host| host.to_str().ok())
+        });
+    origin_host.is_some() && origin_host == own_host
 }
 
 pub(super) fn share_url_path(name: &str) -> String {
@@ -150,8 +177,12 @@ async fn dispatch(State(state): State<DispatchState>, mut request: Request) -> R
             if request.headers().contains_key(header::AUTHORIZATION) {
                 tokio::time::sleep(WRONG_PASSWORD_DELAY).await;
             }
-            return unauthorized();
+            return unauthorized(&share.name);
         }
+    }
+    let is_read = matches!(*request.method(), Method::GET | Method::HEAD);
+    if !is_read && !is_same_origin(&request) {
+        return (StatusCode::FORBIDDEN, "Not allowed from another site").into_response();
     }
 
     let share_uri = match request.uri().query() {
@@ -303,12 +334,17 @@ mod tests {
 
         let response = get_with(&fixture.router, "/fotos/files/a.txt", None).await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-        assert!(response.headers()[header::WWW_AUTHENTICATE]
-            .to_str()
-            .unwrap()
-            .starts_with("Basic "));
+        assert_eq!(
+            response.headers()[header::WWW_AUTHENTICATE],
+            "Basic realm=\"Vela fotos\", charset=\"UTF-8\""
+        );
+        let started = tokio::time::Instant::now();
         let wrong = get_with(&fixture.router, "/fotos/files/a.txt", Some("geheim")).await;
         assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
+        assert!(
+            started.elapsed() >= WRONG_PASSWORD_DELAY,
+            "a wrong password waits"
+        );
 
         let right = get_with(&fixture.router, "/fotos/files/a.txt", Some("geheim:1")).await;
         assert_eq!(right.status(), StatusCode::OK);
@@ -323,6 +359,42 @@ mod tests {
             get(&fixture.router, "/b.txt/").await,
             (StatusCode::OK, "file b".to_string())
         );
+    }
+
+    #[tokio::test]
+    async fn uploads_from_another_site_are_refused() {
+        let fixture = fixture();
+        let post = |origin: Option<&str>| {
+            let mut request = Request::builder()
+                .method("POST")
+                .uri("/fotos/api/upload")
+                .header(header::HOST, "192.168.1.5:55000");
+            if let Some(origin) = origin {
+                request = request.header(header::ORIGIN, origin);
+            }
+            fixture
+                .router
+                .clone()
+                .oneshot(request.body(Body::empty()).unwrap())
+        };
+        let refused = "Not allowed from another site";
+        let (_, text) = read(post(Some("http://evil.example")).await.unwrap()).await;
+        assert_eq!(text, refused);
+        let (_, text) = read(post(Some("null")).await.unwrap()).await;
+        assert_eq!(text, refused);
+        // The own page or a client without Origin reaches the upload handler.
+        for origin in [Some("http://192.168.1.5:55000"), None] {
+            let (_, text) = read(post(origin).await.unwrap()).await;
+            assert_ne!(text, refused, "{origin:?}");
+        }
+    }
+
+    async fn read(response: Response) -> (StatusCode, String) {
+        let status = response.status();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, String::from_utf8_lossy(&bytes).into_owned())
     }
 
     #[tokio::test]

@@ -3,7 +3,7 @@
 // Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use axum::body::Body;
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -58,7 +58,17 @@ pub(super) fn resolve_sub_path(
     requested: Option<&str>,
 ) -> Result<PathBuf, StatusCode> {
     let resolved = match requested {
-        Some(sub) if !sub.is_empty() => base.join(sub),
+        Some(sub) if !sub.is_empty() => {
+            // Checked before any file access: on Windows a `\\\\server\\x` path would already
+            // open a network connection.
+            let is_relative = Path::new(sub)
+                .components()
+                .all(|component| !matches!(component, Component::Prefix(_) | Component::RootDir));
+            if !is_relative {
+                return Err(StatusCode::BAD_REQUEST);
+            }
+            base.join(sub)
+        }
         _ => base.to_path_buf(),
     };
 
@@ -382,6 +392,11 @@ mod tests {
         assert!(resolve("sub/a.txt").unwrap().ends_with("a.txt"));
         assert!(resolve("sub%2Fa.txt").is_err());
         assert!(resolve("../x").is_err());
+        assert_eq!(resolve("/etc/passwd"), Err(StatusCode::BAD_REQUEST));
+        #[cfg(windows)]
+        for path in [r"\\server\share\x", r"C:\x", "C:x"] {
+            assert_eq!(resolve(path), Err(StatusCode::BAD_REQUEST), "{path}");
+        }
     }
 
     fn parse(value: &str, total_size: u64) -> RangeRequest {

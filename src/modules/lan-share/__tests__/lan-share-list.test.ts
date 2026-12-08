@@ -40,6 +40,7 @@ function session(id: string, iosAddress?: string): LanShareSession {
     mdnsAddress: `http://explorer.local:55000/${id}/`,
     iosAddress,
     qrDataUrl: null,
+    revision: 1,
     options: {
       hasPassword: false,
       allowUpload: false,
@@ -109,6 +110,12 @@ describe('LanShareList', () => {
   it('saves a password on Enter and removes it when the field is emptied', async () => {
     useLanShareStore().sessions = [session('fotos')];
     const wrapper = mountList();
+    await chip(wrapper, 'lanShare.optionPassword').trigger('click');
+    // Leaving the field changes nothing.
+    await wrapper.find('.lan-share-list__password').setValue('halb');
+    await wrapper.find('.lan-share-list__password').trigger('blur');
+    expect(setLanShareOptions).not.toHaveBeenCalled();
+
     await chip(wrapper, 'lanShare.optionPassword').trigger('click');
     const field = wrapper.find('.lan-share-list__password');
     await field.setValue('geheim');

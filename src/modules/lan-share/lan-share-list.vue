@@ -83,10 +83,8 @@ async function togglePasswordField(session: LanShareSession) {
   passwordInput.value[0]?.focus();
 }
 
-/** Enter or leaving the field saves; empty removes a set password. */
+/** Only Enter saves; an empty field removes a set password. Leaving the field changes nothing. */
 function savePassword(session: LanShareSession, event: Event) {
-  if (passwordShareId.value !== session.id) return;
-
   const password = (event.target as HTMLInputElement).value;
   passwordShareId.value = null;
 
@@ -282,6 +280,7 @@ function savePassword(session: LanShareSession, event: Event) {
                   :class="{ 'lan-share-list__chip--on': session.options.hasPassword }"
                   :aria-expanded="passwordShareId === session.id"
                   :disabled="lanShareStore.isPending(session.id)"
+                  @pointerdown.prevent
                   @click="togglePasswordField(session)"
                 >
                   <span class="lan-share-list__chip-dot" />
@@ -304,7 +303,7 @@ function savePassword(session: LanShareSession, event: Event) {
             :placeholder="t('lanShare.passwordPlaceholder')"
             @keydown.enter="savePassword(session, $event)"
             @keydown.esc.stop="passwordShareId = null"
-            @blur="savePassword(session, $event)"
+            @blur="passwordShareId = null"
           >
         </div>
       </li>

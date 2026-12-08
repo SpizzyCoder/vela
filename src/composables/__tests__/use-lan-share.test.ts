@@ -60,6 +60,7 @@ function fakeBackend() {
   const running = new Map<string, string>();
   const options = new Map<string, Record<string, unknown>>();
   let lastId = 0;
+  let revision = 0;
 
   function result(id: string, hostName: unknown) {
     const { allowUpload = false, httpsOnly = false, stopAfterSecs = null, password = '' } = options.get(id) ?? {};
@@ -70,6 +71,7 @@ function fakeBackend() {
       address: `${scheme}://192.168.1.5:55000/${running.get(id)}/`,
       mdns_address: `${scheme}://${hostName}.local:55000/${running.get(id)}/`,
       ios_address: null,
+      revision: ++revision,
       has_password: password !== '',
       allow_upload: allowUpload,
       https_only: httpsOnly,
@@ -418,11 +420,25 @@ describe('useLanShare', () => {
         address: 'http://192.168.1.5:55000/a.txt/',
         mdns_address: 'http://explorer-2.local:55000/a.txt/',
         ios_address: null,
+        revision: 100,
       }],
     });
 
     expect(lanShareLink(store.sessions[0])).toBe('http://explorer-2.local:55000/a.txt/');
     expect(store.sessions[0].qrDataUrl).toBe('qr:http://explorer-2.local:55000/a.txt/');
+
+    // A late event with an older state changes nothing.
+    await mocks.listeners.get('lan-share-links-changed')!({
+      payload: [{
+        id: 's1',
+        name: 'a.txt',
+        address: 'http://192.168.1.5:55000/a.txt/',
+        mdns_address: 'http://explorer.local:55000/a.txt/',
+        ios_address: null,
+        revision: 99,
+      }],
+    });
+    expect(lanShareLink(store.sessions[0])).toBe('http://explorer-2.local:55000/a.txt/');
   });
 
   it('checks host names like the backend', () => {

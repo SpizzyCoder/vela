@@ -4,6 +4,7 @@
 
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration, SystemTime};
 
@@ -290,9 +291,12 @@ fn share_result(server: &RunningServer, share: &Share) -> LanShareResult {
         Some(port) => format_https_url(host, port) + &path,
         None => format_http_url(host, server.http_port) + &path,
     };
+    // Results are built under the server lock, so a higher revision is always the newer state.
+    static REVISION: AtomicU64 = AtomicU64::new(0);
     LanShareResult {
         id: share.id.clone(),
         name: share.name.clone(),
+        revision: REVISION.fetch_add(1, Ordering::Relaxed) + 1,
         address: link(&ip),
         mdns_address: server.mdns_daemon.as_ref().map(|_| link(&mdns_host)),
         ios_address: server
@@ -308,6 +312,8 @@ fn share_result(server: &RunningServer, share: &Share) -> LanShareResult {
 }
 
 const STALE_SHARE: &str = "This share is no longer running";
+/// The stop times the app offers: 1, 8 and 24 hours.
+const STOP_TIMES_SECS: [u64; 3] = [3600, 8 * 3600, 24 * 3600];
 
 /// Adds a share. The servers start with the first share and keep their ports for the next ones.
 /// `replace_id` names a running share that the new one takes over (mode switch); its link name
@@ -391,9 +397,18 @@ pub async fn set_lan_share_options(
     if update.https_only && server.https_port.is_none() {
         return Err("HTTPS is not available".into());
     }
+    if update
+        .stop_after_secs
+        .is_some_and(|secs| !STOP_TIMES_SECS.contains(&secs))
+    {
+        return Err("Unknown stop time".into());
+    }
     let options = find_options(Some(server), &id).ok_or(STALE_SHARE)?;
     {
         let mut options = options.write().unwrap_or_else(PoisonError::into_inner);
+        if options.allow_upload && !update.allow_upload {
+            std::mem::take(&mut options.upload_stop).cancel();
+        }
         options.allow_upload = update.allow_upload;
         options.https_only = update.https_only;
         if options.stop_after_secs != update.stop_after_secs {
@@ -626,7 +641,7 @@ mod tests {
             LanShareOptionsUpdate {
                 allow_upload: true,
                 https_only: false,
-                stop_after_secs: Some(60),
+                stop_after_secs: Some(3600),
                 password: Some("geheim".into()),
             },
         )
@@ -634,6 +649,29 @@ mod tests {
         .unwrap();
         assert!(protected.has_password && protected.allow_upload);
         assert_eq!(protected.address, again.address);
+        let options = |https_only: bool, stop_after_secs: Option<u64>| LanShareOptionsUpdate {
+            allow_upload: true,
+            https_only,
+            stop_after_secs,
+            password: None,
+        };
+        assert!(
+            set_lan_share_options(again.id.clone(), options(false, Some(60)))
+                .await
+                .is_err(),
+            "only the offered stop times"
+        );
+        if protected.https_available {
+            let secure = set_lan_share_options(again.id.clone(), options(true, Some(3600)))
+                .await
+                .unwrap();
+            assert!(secure.address.starts_with("https://"));
+            assert!(secure.mdns_address.unwrap().starts_with("https://"));
+            assert!(secure.ios_address.is_none());
+            set_lan_share_options(again.id.clone(), options(false, Some(3600)))
+                .await
+                .unwrap();
+        }
         let switched = start_lan_share(
             dir.path().to_string_lossy().to_string(),
             "ftp".into(),
@@ -669,12 +707,12 @@ mod tests {
         assert_eq!(moved.len(), 3);
 
         // The stop time stops only that share.
-        stop_expired_shares(SystemTime::now() + Duration::from_secs(30)).await;
+        stop_expired_shares(SystemTime::now() + Duration::from_secs(3500)).await;
         assert_eq!(
             current_results(LAN_SERVER.lock().await.as_ref().unwrap()).len(),
             3
         );
-        stop_expired_shares(SystemTime::now() + Duration::from_secs(61)).await;
+        stop_expired_shares(SystemTime::now() + Duration::from_secs(3601)).await;
         let left = current_results(LAN_SERVER.lock().await.as_ref().unwrap());
         assert!(left.iter().all(|share| share.id != switched.id));
         assert_eq!(left.len(), 2);

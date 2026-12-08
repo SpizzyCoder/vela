@@ -622,6 +622,7 @@ Copyright © 2021 - present Aleksey Hoffman. All rights reserved.
     tabButtonUpload.addEventListener("click", () => setActiveTab("upload"));
 
     tabButtonShared.addEventListener("keydown", (event) => {
+      if (tabButtonUpload.style.display === "none") return;
       if (event.key === "ArrowRight" || event.key === "ArrowDown") {
         event.preventDefault();
         setActiveTab("upload");
