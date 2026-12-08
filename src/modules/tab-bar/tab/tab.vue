@@ -411,7 +411,7 @@ onBeforeUnmount(() => {
   position: relative;
   display: flex;
   overflow: hidden;
-  width: var(--vela-tab-width);
+  width: 100%;
   min-width: 0;
   height: var(--vela-tab);
   align-items: center;

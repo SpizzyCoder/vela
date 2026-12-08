@@ -99,6 +99,7 @@
   --vela-control-sm: calc(24px + 2px * var(--vela-density));  /* buttons inside a track, round icon buttons in menus */
   --vela-tab: calc(26px + 2px * var(--vela-density));         /* tab pill */
   --vela-tab-width: 164px;     /* width of a tab pill */
+  --vela-tab-min-width: 96px;  /* many tabs shrink down to this, then the strip scrolls */
   --vela-tabstrip: calc(30px + 4px * var(--vela-density));    /* tab strip of a pane */
   --vela-navrow: calc(34px + 4px * var(--vela-density));      /* back/forward/up/refresh + address + search */
   --vela-commandbar: calc(40px + 4px * var(--vela-density));  /* top bar: New, commands, sort, view, window buttons */

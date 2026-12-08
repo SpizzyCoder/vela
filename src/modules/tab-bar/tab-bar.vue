@@ -276,10 +276,10 @@ onBeforeUnmount(() => {
 
 .tab-bar__base {
   display: flex;
-  width: fit-content;
+  min-width: min-content;
   height: var(--vela-tab);
+  flex: 1;
   align-items: center;
-  justify-content: center;
 }
 
 .tab-bar__add-tab-button {
