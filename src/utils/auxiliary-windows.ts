@@ -4,8 +4,9 @@
 
 import type { Window } from '@tauri-apps/api/window';
 import { getAllWindows } from '@tauri-apps/api/window';
+import { invoke } from '@tauri-apps/api/core';
 import { emitTo, listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { getCurrentWebviewWindow, WebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { useUserSettingsStore } from '@/stores/storage/user-settings';
 
 export type AuxiliaryWindowLabel = 'quick-view' | 'print-view';
@@ -18,35 +19,6 @@ export const PRINT_VIEW_NATIVE_CLOSE_REQUESTED_EVENT = 'print-view:native-close-
 const AUXILIARY_WINDOW_READY_EVENTS: Record<AuxiliaryWindowLabel, string> = {
   'quick-view': QUICK_VIEW_WINDOW_READY_EVENT,
   'print-view': PRINT_VIEW_WINDOW_READY_EVENT,
-};
-
-const AUXILIARY_WINDOW_OPTIONS: Record<AuxiliaryWindowLabel, ConstructorParameters<typeof WebviewWindow>[1]> = {
-  'quick-view': {
-    title: 'Vela | Quick View',
-    url: '/quick-view',
-    width: 1280,
-    height: 720,
-    minWidth: 300,
-    minHeight: 200,
-    resizable: true,
-    fullscreen: false,
-    decorations: true,
-    shadow: true,
-    visible: false,
-  },
-  'print-view': {
-    title: 'Vela | Print',
-    url: '/print-view',
-    width: 1280,
-    height: 720,
-    minWidth: 300,
-    minHeight: 200,
-    resizable: true,
-    fullscreen: false,
-    decorations: true,
-    shadow: true,
-    visible: false,
-  },
 };
 
 const AUXILIARY_WINDOW_ABSENT_POLL_MS = 50;
@@ -193,24 +165,6 @@ export function buildAuxiliaryWindowReadyPayload(): AuxiliaryWindowReadyPayload 
   };
 }
 
-function getAuxiliaryWindowCreationOptions(
-  label: AuxiliaryWindowLabel,
-  generation: number,
-): ConstructorParameters<typeof WebviewWindow>[1] {
-  const baseOptions = AUXILIARY_WINDOW_OPTIONS[label];
-
-  if (baseOptions === undefined) {
-    throw new Error(`Unknown auxiliary window label: ${label}`);
-  }
-
-  const baseUrl = baseOptions.url ?? '';
-
-  return {
-    ...baseOptions,
-    url: `${baseUrl}?aux-generation=${generation}`,
-  };
-}
-
 async function probeAuxiliaryWindow(window: Window): Promise<boolean> {
   try {
     await window.isVisible();
@@ -324,14 +278,9 @@ async function createAuxiliaryWindow(
   );
 
   try {
-    await new Promise<void>((resolve, reject) => {
-      const webviewWindow = new WebviewWindow(
-        label,
-        getAuxiliaryWindowCreationOptions(label, generation),
-      );
-
-      webviewWindow.once('tauri://created', () => resolve());
-      webviewWindow.once('tauri://error', event => reject(event.payload));
+    await invoke('create_auxiliary_window', {
+      label,
+      generation,
     });
 
     await readyPromise;

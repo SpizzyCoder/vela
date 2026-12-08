@@ -34,7 +34,11 @@ pub fn create(app: &AppHandle, label: &str) -> Result<(), String> {
         return Ok(());
     }
     let (width, height) = remembered::window_size();
-    WebviewWindowBuilder::new(app, label, WebviewUrl::App("file-dialog".into()))
+    let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("file-dialog".into()));
+    if let Some(args) = crate::webview_browser_args(app) {
+        builder = builder.additional_browser_args(&args);
+    }
+    builder
         .title(DEFAULT_TITLE)
         .inner_size(width, height)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
