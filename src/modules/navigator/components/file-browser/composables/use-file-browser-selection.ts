@@ -83,7 +83,7 @@ export function useFileBrowserSelection(
   onSelect: (entries: DirEntry[]) => void,
   onOpen: (entry: DirEntry) => void,
   onOpenProperties: (entries: DirEntry[]) => void,
-  onRefresh: () => void,
+  onRefresh: (directorySignalBefore?: readonly string[] | null) => void,
   grouping: () => NavigatorGrouping,
 ) {
   const { t } = useI18n();
@@ -528,6 +528,7 @@ export function useFileBrowserSelection(
     const previousPaths = targetPath === currentPathRef.value
       ? new Set(entriesRef.value.map(entry => entry.path))
       : null;
+    const directorySignalBefore = workspacesStore.lastModifiedDirectoryPaths;
     const result = await clipboardStore.pasteItems(targetPath, performCopyMoveWithConflicts);
 
     if (result.success && previousPaths) {
@@ -545,7 +546,7 @@ export function useFileBrowserSelection(
     }
 
     if (result.success || result.copiedCount > 0) {
-      onRefresh();
+      onRefresh(directorySignalBefore);
     }
 
     return result.success;
@@ -995,6 +996,7 @@ export function useFileBrowserSelection(
       return;
     }
 
+    const directorySignalBefore = workspacesStore.lastModifiedDirectoryPaths;
     const { done, error } = await applyRenames(renames);
 
     if (done.length > 0) {
@@ -1015,7 +1017,7 @@ export function useFileBrowserSelection(
       });
     }
 
-    onRefresh();
+    onRefresh(directorySignalBefore);
   }
 
   function handleContextMenuAction(action: ContextMenuAction, entriesOverride?: DirEntry[]) {
