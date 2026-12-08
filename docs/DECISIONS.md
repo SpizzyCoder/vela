@@ -10,7 +10,7 @@
 | Density | Compact like mockup C, style of mockup A (floating panels, pills). |
 | Colours | Follow the Glyph palette live (`$XDG_STATE_HOME/rice/glyph.json`). Fallback without Glyph: black, white, red. |
 | Windows 11 layout | Take part of it, not a copy: tab strip, nav row with back/forward/up/refresh, breadcrumb address bar, search, command bar, navigation pane (Home, Gallery, Quick access, This PC, drives, Network), details and preview pane, status bar, Windows shortcuts. |
-| Split view | Every pane has its own tabs. One shared command bar acts on the focused pane. Up to 16 panes, split horizontally or vertically. Tabs and files can be dragged between panes. |
+| Split view | Every pane has its own tabs. One shared command bar acts on the focused pane. Up to 16 panes, split horizontally or vertically. Tabs and files can be dragged between panes. The file area of a pane without focus is dimmed to 60 % brightness (CSS filter); its tabs, address row and status line are not, so they stay readable (owner's choice, 2026-12-08). |
 | File drag and drop | Ctrl copies, Shift moves, Ctrl+Shift creates a link where supported. Without modifiers, move within a volume and copy across volumes. Apply these rules in Vela and with other apps, and show the selected operation in the drag overlay. |
 | Platforms | Linux and Windows. |
 | Kept features | Global search, Quick View, tags, command palette, LAN sharing, dashboard and home banner. |

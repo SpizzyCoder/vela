@@ -44,6 +44,7 @@ app with a screenshot (Linux; Windows where it applies).
 | Drag files between panes (move, Ctrl copy, Shift move, Ctrl+Shift link) | done | yes |
 | Focused pane drives command bar, info panel and the active tab mark | done | yes |
 | Glyph look for panes: floating panels, pill tab strips, dot on the focused pane, 6 px gutters, drop zones | done | yes |
+| Panes without focus show their files at 60 % brightness; tabs, address row and status line stay bright | done | Not yet checked in the running app |
 | Reorder tabs by touch | done | Unit tests only, with synthetic touch and pointer events (hold then move drags, early move scrolls, second finger ignored). Not checked on a real touch screen: no touch hardware ([decision](DECISIONS.md)). |
 | Middle click closes a tab, middle click on the free space of the tab strip opens a new tab | done | Unit tests only, not yet checked in the running app |
 | Many tabs shrink evenly down to 96 px, then the tab strip scrolls | done | Layout checked in a static copy of the strip (3, 6, 12 tabs), not yet in the running app |
