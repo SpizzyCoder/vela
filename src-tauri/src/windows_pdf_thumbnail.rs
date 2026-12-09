@@ -3,12 +3,17 @@
 //! First page of a PDF as an image, rendered by the PDF engine built into Windows
 //! (`Windows.Data.Pdf`, Windows 10 and later). Linux uses the system thumbnailers instead.
 
-use std::path::Path;
+use std::{
+    path::Path,
+    thread,
+    time::{Duration, Instant},
+};
 
 use image::DynamicImage;
 use windows::{
-    core::HSTRING,
+    core::{Interface, HSTRING},
     Data::Pdf::{PdfDocument, PdfPageRenderOptions},
+    Foundation::{AsyncStatus, IAsyncInfo},
     Storage::{
         StorageFile,
         Streams::{DataReader, InMemoryRandomAccessStream},
@@ -29,21 +34,47 @@ fn fit_page(width: f32, height: f32, max_dimension: u32) -> (u32, u32) {
     (fit(width), fit(height))
 }
 
+// A slow network drive or a PDF that never finishes must not block a thumbnail job for good.
+const RENDER_TIMEOUT: Duration = Duration::from_secs(10);
+const POLL_INTERVAL: Duration = Duration::from_millis(5);
+
 fn error(step: &'static str) -> impl Fn(windows::core::Error) -> String {
     move |error| format!("PDF {step}: {error}")
 }
 
+/// Waits until `operation` has finished; cancels it once `deadline` has passed.
+fn wait_until(
+    operation: &impl Interface,
+    deadline: Instant,
+    step: &'static str,
+) -> Result<(), String> {
+    let info: IAsyncInfo = operation.cast().map_err(error(step))?;
+
+    while info.Status().map_err(error(step))? == AsyncStatus::Started {
+        if Instant::now() >= deadline {
+            let _ = info.Cancel();
+            return Err(format!("PDF {step}: timed out"));
+        }
+        thread::sleep(POLL_INTERVAL);
+    }
+
+    Ok(())
+}
+
 /// Renders page 1 of the PDF at `path` so that its longer side is `max_dimension` pixels.
-/// Password-protected and broken files return an error.
+/// Password-protected and broken files, and files that take longer than `RENDER_TIMEOUT`,
+/// return an error.
 pub fn render_first_page(path: &Path, max_dimension: u32) -> Result<DynamicImage, String> {
+    let deadline = Instant::now() + RENDER_TIMEOUT;
     // StorageFile rejects forward slashes, which the frontend uses on Windows too.
     let windows_path = path.to_string_lossy().replace('/', "\\");
-    let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(windows_path))
-        .and_then(|operation| operation.get())
-        .map_err(error("open"))?;
-    let document = PdfDocument::LoadFromFileAsync(&file)
-        .and_then(|operation| operation.get())
-        .map_err(error("load"))?;
+    let opening =
+        StorageFile::GetFileFromPathAsync(&HSTRING::from(windows_path)).map_err(error("open"))?;
+    wait_until(&opening, deadline, "open")?;
+    let file = opening.GetResults().map_err(error("open"))?;
+    let loading = PdfDocument::LoadFromFileAsync(&file).map_err(error("load"))?;
+    wait_until(&loading, deadline, "load")?;
+    let document = loading.GetResults().map_err(error("load"))?;
     let page = document.GetPage(0).map_err(error("page"))?;
     let page_size = page.Size().map_err(error("page size"))?;
     let (width, height) = fit_page(page_size.Width, page_size.Height, max_dimension);
@@ -58,9 +89,11 @@ pub fn render_first_page(path: &Path, max_dimension: u32) -> Result<DynamicImage
         .map_err(error("options"))?;
 
     let stream = InMemoryRandomAccessStream::new().map_err(error("stream"))?;
-    page.RenderWithOptionsToStreamAsync(&stream, &options)
-        .and_then(|action| action.get())
+    let rendering = page
+        .RenderWithOptionsToStreamAsync(&stream, &options)
         .map_err(error("render"))?;
+    wait_until(&rendering, deadline, "render")?;
+    rendering.GetResults().map_err(error("render"))?;
 
     let byte_count = u32::try_from(stream.Size().map_err(error("stream"))?)
         .map_err(|_| "PDF render: image too large".to_string())?;
